@@ -22,16 +22,19 @@ import type {
   VerifyStreamEvent,
 } from "@/lib/types";
 
+type VerifyScope = "full" | "quote";
+
 interface Stage1Plan {
   topicTitle: string;
   claims: Array<{ id: string; claimText: string; sourceSpan?: string }>;
-  flipAxes: FlipAxis[];
   zhihuQueries: string[];
   globalQueries: string[];
 }
 
 interface Stage3AuditOutput {
   executiveVerdict: string;
+  /** Evidence-driven condition axes: only extracted from real retrieved evidence when genuine trade-offs exist */
+  flipAxes?: FlipAxis[];
   claims: Array<{
     id: string;
     globalStance: string;
@@ -49,11 +52,6 @@ interface Stage3AuditOutput {
     }>;
   }>;
   hiddenGems?: Array<{ id: string; reason: string }>;
-  evidenceOverrides?: Array<{
-    id: string;
-    excerpt?: string;
-    commentCounterpoint?: string;
-  }>;
 }
 
 const VALID_VERDICTS = new Set<VerdictType>([
@@ -90,6 +88,14 @@ function extractZhihuQuestionUrl(input: string): string | null {
   return match ? match[0] : null;
 }
 
+/** Normalize punctuation & whitespace so selecting the same sentence with/without trailing period hits the same stable cache */
+function normalizeTextForCache(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[\s，。！？、；：“”‘’"'.,!?;:()（）【】《》「」\-—]+/g, "")
+    .trim();
+}
+
 function normalizeUrlKey(url: string): string {
   const answerMatch = url.match(/zhihu\.com\/(?:question\/\d+\/)?answer\/(\d+)/i);
   if (answerMatch) return `zhihu:answer:${answerMatch[1]}`;
@@ -103,76 +109,95 @@ function normalizeUrlKey(url: string): string {
   }
 }
 
-function buildFallbackPlan(inputRaw: string): Stage1Plan {
-  const shortTopic = inputRaw.replace(/\s+/g, " ").trim().slice(0, 36);
+function buildFallbackPlan(
+  inputRaw: string,
+  scope: VerifyScope,
+  contextTitle?: string
+): Stage1Plan {
+  const cleanQuote = inputRaw.replace(/\s+/g, " ").trim();
+  const shortTopic = cleanQuote.slice(0, 32);
+  const queryBase = contextTitle
+    ? `${shortTopic.slice(0, 14)} ${contextTitle.slice(0, 10)}`
+    : shortTopic.slice(0, 22);
+
+  if (scope === "quote") {
+    return {
+      topicTitle: shortTopic || "划词实测核对",
+      claims: [
+        {
+          id: "c1",
+          claimText: cleanQuote.slice(0, 120),
+          sourceSpan: cleanQuote.slice(0, 80),
+        },
+      ],
+      zhihuQueries: [`${queryBase} 实测 真实`, `${shortTopic.slice(0, 18)} 体验 对比`],
+      globalQueries: [`${queryBase} 数据 实测`],
+    };
+  }
+
   return {
-    topicTitle: shortTopic || "决策核验",
+    topicTitle: shortTopic || "实测核对",
     claims: [
-      { id: "c1", claimText: `主流宣传关于「${shortTopic}」的核心优势在真实使用中是否成立` },
-      { id: "c2", claimText: `长期使用或落地后的隐性成本、维护开销与踩坑风险` },
-      { id: "c3", claimText: `对比同类替代方案时，真实性价比与适用边界条件` },
+      { id: "c1", claimText: `关于「${shortTopic}」的核心说法在实测中是否成立` },
+      { id: "c2", claimText: `长期使用或实际落地时的隐性成本与坑点` },
+      { id: "c3", claimText: `对比同类替代方案时的适用边界` },
     ],
-    flipAxes: [
-      {
-        id: "budget",
-        label: "预算与资源约束",
-        defaultOptionId: "tight",
-        options: [
-          { id: "tight", label: "预算敏感 / 追求稳妥", description: "容错率低，优先规避隐性成本" },
-          { id: "flexible", label: "预算充足 / 追求上限", description: "愿意为体验或性能支付溢价" },
-        ],
-      },
-      {
-        id: "depth",
-        label: "使用强度与场景",
-        defaultOptionId: "heavy",
-        options: [
-          { id: "light", label: "轻度尝鲜 / 常规场景", description: "使用频率较低，需求简单" },
-          { id: "heavy", label: "高频主力 / 生产刚需", description: "重度依赖，稳定性优先级最高" },
-        ],
-      },
-    ],
-    zhihuQueries: [`${shortTopic} 实测 踩坑`, `${shortTopic} 真实体验 劝退 对比`],
-    globalQueries: [`${shortTopic} 官方参数 评测`],
+    zhihuQueries: [`${shortTopic.slice(0, 18)} 实测 踩坑`, `${shortTopic.slice(0, 18)} 真实体验 对比`],
+    globalQueries: [`${shortTopic.slice(0, 18)} 参数 评测`],
   };
 }
 
-async function runStage1Plan(inputRaw: string): Promise<Stage1Plan> {
-  const systemPrompt = `你是「真尺 · GroundTruth」的核对规划器。
-把用户输入的宣传文案、产品卖点、技术评测或问题，拆成 3-4 条具体待核对的说法、决定结论变化的用户条件和搜索词。
-用词平实克制，像真人工程师写的笔记，不要堆砌营销词或空洞套话。
-只输出一个合法 JSON 对象，不要包含 Markdown 代码块或多余文字。`;
+async function runStage1Plan(
+  inputRaw: string,
+  scope: VerifyScope,
+  contextTitle?: string
+): Promise<Stage1Plan> {
+  const systemPrompt =
+    scope === "quote"
+      ? `你是「真尺 · GroundTruth」的单句划词检索规划器。
+用户在一篇知乎回答里划选了一句话想验真假。
+铁律：
+1. 只核验用户划选的那一句话本身，绝不能发散去评价原问题里的其他话题！
+2. 如果这句话只包含一个核心事实，就只输出 1 条 claim；如果包含前后对比的两层事实（如“深圳能租两居，香港只能租单间”），最多拆成 2 条原子 claim。绝对不要硬凑第 3 条！
+3. 不要猜测用户条件维度（条件维度留到查完真实知乎实测后再由证据决定）。
+只输出一个合法 JSON 对象，不要包含 Markdown 代码块。`
+      : `你是「真尺 · GroundTruth」的核对规划器。
+把用户输入的宣传文案、产品卖点或问题，拆成 2-4 条忠于原意的具体待核对说法，并规划知乎和全网搜索词。
+不要提前猜测用户条件维度（条件维度留到检索完真实知乎实测后再由证据归纳）。
+用词平实克制，只输出一个合法 JSON 对象，不要包含 Markdown 代码块。`;
 
-  const userPrompt = `请分析以下用户输入，输出 JSON：
-用户输入：
+  const userPrompt =
+    scope === "quote"
+      ? `【所在问题背景（仅用于消歧义，禁止将其扩写成额外 claim）】
+${contextTitle || "无"}
+
+【用户划选的原句（只核验这一句）】
+"""
+${inputRaw.slice(0, 400)}
+"""
+
+请严格返回如下 JSON：
+{
+  "topicTitle": "用 8-18 字概括这句话在核对什么",
+  "claims": [
+    {"id": "c1", "claimText": "严格忠于划选句的核心待核对说法（1-2 条即可，不要跑题）", "sourceSpan": "划选句中对应的原文片段"}
+  ],
+  "zhihuQueries": ["紧扣这句话核心事实的知乎搜索词1（<=20字）", "紧扣这句话实测/价格/反例的知乎搜索词2（<=20字）"],
+  "globalQueries": ["紧扣这句话客观数据/官方行情的全网搜索词（<=20字）"]
+}`
+      : `【用户输入】
 """
 ${inputRaw.slice(0, 1200)}
 """
 
-要求：
-1. topicTitle：简短有力的核验主题名（10-24字）。
-2. claims：提取 3 到 4 条最关键、具体、可被一线经验验证或证伪的主张（id 为 "c1","c2"...）。每条尽量附带 sourceSpan：如果用户输入是一段宣传/文案/描述，填入原文中直接对应这条主张的连续原句片段（6-32字，须逐字出自用户输入），否则留空字符串。
-3. flipAxes：提取 2 到 3 个最容易导致最终决策反转的个人处境/约束维度（如预算、团队规模、使用频率、通勤距离、容错率），每个维度给出 2-3 个互斥选项（id 用简洁英文，defaultOptionId 选最常见的默认档）。
-4. zhihuQueries：2 条最适合知乎站内搜索的中文查询词，专门挖掘一线实测、踩坑、劝退、长期复盘、边界条件（不要带 site: 语法，每条不超过 22 字）。
-5. globalQueries：1 到 2 条适合全网搜索的查询词，用于获取官网规格、主流宣传口径或公开评测（每条不超过 22 字）。
-
-严格返回如下 JSON 结构：
+请严格返回如下 JSON：
 {
-  "topicTitle": "...",
-  "claims": [{"id": "c1", "claimText": "...", "sourceSpan": "..."}],
-  "flipAxes": [
-    {
-      "id": "axis_1",
-      "label": "维度名",
-      "defaultOptionId": "opt_a",
-      "options": [
-        {"id": "opt_a", "label": "选项A", "description": "简短说明"},
-        {"id": "opt_b", "label": "选项B", "description": "简短说明"}
-      ]
-    }
+  "topicTitle": "10-22 字核对主题名",
+  "claims": [
+    {"id": "c1", "claimText": "2-4 条具体、忠于输入的可核对说法", "sourceSpan": "若输入为文案，填原文连续片段（6-32字），否则空串"}
   ],
-  "zhihuQueries": ["...", "..."],
-  "globalQueries": ["..."]
+  "zhihuQueries": ["知乎搜索词1（挖掘实测/踩坑/具体数据，<=22字）", "知乎搜索词2（挖掘对比/劝退/长期复盘，<=22字）"],
+  "globalQueries": ["全网搜索词（官方参数/公开基准，<=22字）"]
 }`;
 
   try {
@@ -181,17 +206,23 @@ ${inputRaw.slice(0, 1200)}
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      22000
+      20000
     );
     const parsed = extractJsonObject<Partial<Stage1Plan>>(res.content);
-    const fallback = buildFallbackPlan(inputRaw);
+    const fallback = buildFallbackPlan(inputRaw, scope, contextTitle);
+
+    const maxClaims = scope === "quote" ? 2 : 4;
+    const minClaims = scope === "quote" ? 1 : 2;
 
     const claims =
-      Array.isArray(parsed.claims) && parsed.claims.length >= 2
-        ? parsed.claims.slice(0, 5).map((c, idx) => {
-            const rawSpan = typeof c.sourceSpan === "string" ? c.sourceSpan.trim() : "";
+      Array.isArray(parsed.claims) && parsed.claims.length >= minClaims
+        ? parsed.claims.slice(0, maxClaims).map((c, idx) => {
+            const rawSpan =
+              typeof c.sourceSpan === "string" ? c.sourceSpan.trim() : "";
             const verifiedSpan =
-              rawSpan.length >= 4 && inputRaw.includes(rawSpan) ? rawSpan : undefined;
+              rawSpan.length >= 4 && inputRaw.includes(rawSpan)
+                ? rawSpan
+                : undefined;
             return {
               id: c.id || `c${idx + 1}`,
               claimText: String(c.claimText || "").trim(),
@@ -200,48 +231,30 @@ ${inputRaw.slice(0, 1200)}
           })
         : fallback.claims;
 
-    const flipAxes =
-      Array.isArray(parsed.flipAxes) && parsed.flipAxes.length >= 1
-        ? parsed.flipAxes.slice(0, 3).map((axis, idx) => {
-            const options =
-              Array.isArray(axis.options) && axis.options.length >= 2
-                ? axis.options.slice(0, 3).map((o, oi) => ({
-                    id: String(o.id || `opt_${oi + 1}`),
-                    label: String(o.label || `选项 ${oi + 1}`),
-                    description: String(o.description || ""),
-                  }))
-                : fallback.flipAxes[0].options;
-            const validDefault = options.some((o) => o.id === axis.defaultOptionId)
-              ? String(axis.defaultOptionId)
-              : options[0].id;
-            return {
-              id: String(axis.id || `axis_${idx + 1}`),
-              label: String(axis.label || `决策维度 ${idx + 1}`),
-              defaultOptionId: validDefault,
-              options,
-            };
-          })
-        : fallback.flipAxes;
-
     const zhihuQueries =
       Array.isArray(parsed.zhihuQueries) && parsed.zhihuQueries.length > 0
-        ? parsed.zhihuQueries.map((q) => String(q).trim()).filter(Boolean).slice(0, 2)
+        ? parsed.zhihuQueries
+            .map((q) => String(q).trim())
+            .filter(Boolean)
+            .slice(0, 2)
         : fallback.zhihuQueries;
 
     const globalQueries =
       Array.isArray(parsed.globalQueries) && parsed.globalQueries.length > 0
-        ? parsed.globalQueries.map((q) => String(q).trim()).filter(Boolean).slice(0, 2)
+        ? parsed.globalQueries
+            .map((q) => String(q).trim())
+            .filter(Boolean)
+            .slice(0, 2)
         : fallback.globalQueries;
 
     return {
       topicTitle: String(parsed.topicTitle || fallback.topicTitle).trim(),
       claims,
-      flipAxes,
       zhihuQueries,
       globalQueries,
     };
   } catch {
-    return buildFallbackPlan(inputRaw);
+    return buildFallbackPlan(inputRaw, scope, contextTitle);
   }
 }
 
@@ -270,7 +283,10 @@ function curateRawItems(
   const globalCandidates: EvidenceItem[] = [];
   const twoYearsAgoSec = Math.floor(Date.now() / 1000) - 2 * 365 * 86400;
 
-  const ingestSearchItem = (item: RawZhihuSearchItem, preferSource: "zhihu" | "global") => {
+  const ingestSearchItem = (
+    item: RawZhihuSearchItem,
+    preferSource: "zhihu" | "global"
+  ) => {
     if (!item?.Url) return;
     const key = normalizeUrlKey(item.Url);
     if (seenUrls.has(key)) {
@@ -306,11 +322,15 @@ function curateRawItems(
       .map((c) => stripHtmlTags(c?.Content || ""))
       .filter((c) => c.length >= 12);
 
-    const votes = typeof item.VoteUpCount === "number" ? item.VoteUpCount : undefined;
-    const authority = item.AuthorityLevel ? String(item.AuthorityLevel) : undefined;
-    const hasConcreteNumbers = /\d+(?:\.\d+)?\s*(?:%|倍|万|元|k|K|ms|秒|天|小时|kg|GB|G|公里|km|QPS|tokens?)/i.test(
-      text
-    );
+    const votes =
+      typeof item.VoteUpCount === "number" ? item.VoteUpCount : undefined;
+    const authority = item.AuthorityLevel
+      ? String(item.AuthorityLevel)
+      : undefined;
+    const hasConcreteNumbers =
+      /\d+(?:\.\d+)?\s*(?:%|倍|万|元|港币|HKD|k|K|ms|秒|天|小时|kg|GB|G|公里|km|平米|平|㎡|尺|QPS|tokens?)/i.test(
+        text
+      );
 
     const isHiddenGemCandidate =
       actualSource === "zhihu" &&
@@ -318,18 +338,22 @@ function curateRawItems(
       text.length >= 480 &&
       (authority === "4" || hasConcreteNumbers);
 
-    const authorName = (item.AuthorName || "").trim() || (actualSource === "zhihu" ? "知乎答主" : "站外来源");
+    const authorName =
+      (item.AuthorName || "").trim() ||
+      (actualSource === "zhihu" ? "知乎答主" : "站外来源");
 
     const ev: EvidenceItem = {
       id: "",
       source: actualSource,
       title: stripHtmlTags(item.Title || "无标题"),
       url: item.Url,
-      contentType: item.ContentType || (actualSource === "zhihu" ? "Answer" : "Web"),
+      contentType:
+        item.ContentType || (actualSource === "zhihu" ? "Answer" : "Web"),
       authorName,
       authorBadgeText: item.AuthorBadgeText || undefined,
       voteUpCount: votes,
-      commentCount: typeof item.CommentCount === "number" ? item.CommentCount : undefined,
+      commentCount:
+        typeof item.CommentCount === "number" ? item.CommentCount : undefined,
       authorityLevel: authority,
       editDate,
       excerpt: text.slice(0, 420) + (text.length > 420 ? "…" : ""),
@@ -379,7 +403,6 @@ function curateRawItems(
     });
   }
 
-  // Score Zhihu items to keep diverse mix of high-authority, hidden-gem candidates, and commented items
   const scoreZhihu = (e: EvidenceItem) => {
     let s = 0;
     if (e.isFollowedAuthor) s += 30;
@@ -396,7 +419,6 @@ function curateRawItems(
   const selectedZhihu = zhihuCandidates.slice(0, 10);
   const selectedGlobal = globalCandidates.slice(0, 6);
 
-  // Selectively crown at most 2 heuristic hidden gems (LLM in Stage 3 can add/refine up to 3 total)
   selectedZhihu
     .filter((e) => Boolean(e.hiddenGemReason))
     .slice(0, 2)
@@ -422,18 +444,27 @@ function curateRawItems(
     globalIds.push(id);
   });
 
-  const totalScanned = rawZhihu.length + rawGlobal.length + rawQuestionAnswers.length;
+  const totalScanned =
+    rawZhihu.length + rawGlobal.length + rawQuestionAnswers.length;
   const retainedEvidence = zhihuIds.length + globalIds.length;
   const filteredNoise = Math.max(0, totalScanned - retainedEvidence);
   const hiddenGemsFound = selectedZhihu.filter((e) => e.isHiddenGem).length;
 
   const filterReasons: Array<{ label: string; count: number }> = [];
-  if (filteredDuplicate > 0) filterReasons.push({ label: "重复内容", count: filteredDuplicate });
-  if (filteredAd > 0) filterReasons.push({ label: "疑似推广", count: filteredAd });
-  if (filteredShort > 0) filterReasons.push({ label: "内容过短", count: filteredShort });
-  if (filteredStale > 0) filterReasons.push({ label: "两年以上旧帖", count: filteredStale });
-  const tailPruned = Math.max(0, filteredNoise - filteredDuplicate - filteredAd - filteredShort);
-  if (tailPruned > 0) filterReasons.push({ label: "相关性较弱", count: tailPruned });
+  if (filteredDuplicate > 0)
+    filterReasons.push({ label: "重复内容", count: filteredDuplicate });
+  if (filteredAd > 0)
+    filterReasons.push({ label: "疑似推广", count: filteredAd });
+  if (filteredShort > 0)
+    filterReasons.push({ label: "内容过短", count: filteredShort });
+  if (filteredStale > 0)
+    filterReasons.push({ label: "两年以上旧帖", count: filteredStale });
+  const tailPruned = Math.max(
+    0,
+    filteredNoise - filteredDuplicate - filteredAd - filteredShort
+  );
+  if (tailPruned > 0)
+    filterReasons.push({ label: "相关性较弱", count: tailPruned });
 
   return {
     evidences,
@@ -462,11 +493,14 @@ function buildFallbackAudit(
   return {
     executiveVerdict:
       pool.zhihuIds.length > 0
-        ? `已完成双源取证（召回 ${pool.funnel.totalScanned} 条，保留 ${pool.funnel.retainedEvidence} 条有效证据）。由于结构化推理暂时降级，下方已直接挂载知乎真实一手回答与站外资料供核验。`
-        : "当前检索返回的有效实测样本较少，建议更换更具体的关键词，或直接前往知乎发问征集一线经验。",
+        ? `已检索到 ${pool.funnel.retainedEvidence} 条相关来源，下方已直接挂载知乎一线回答和站外资料，可点原文进一步核对。`
+        : "当前检索到的有效实测样本较少，建议换更具体的关键词，或去知乎原问题下看更多回答。",
+    flipAxes: [],
     claims: plan.claims.map((claim, idx) => {
-      const zEv = pool.evidences[pool.zhihuIds[idx % Math.max(pool.zhihuIds.length, 1)]];
-      const gEv = pool.evidences[pool.globalIds[idx % Math.max(pool.globalIds.length, 1)]];
+      const zEv =
+        pool.evidences[pool.zhihuIds[idx % Math.max(pool.zhihuIds.length, 1)]];
+      const gEv =
+        pool.evidences[pool.globalIds[idx % Math.max(pool.globalIds.length, 1)]];
       const evIds = [zEv?.id, gEv?.id, ...defaultZhihuIds, ...defaultGlobalIds]
         .filter((x): x is string => Boolean(x))
         .filter((x, i, arr) => arr.indexOf(x) === i)
@@ -475,15 +509,15 @@ function buildFallbackAudit(
       return {
         id: claim.id,
         globalStance: gEv
-          ? `站外资料《${gEv.title}》提到：${gEv.excerpt.slice(0, 120)}`
-          : "站外公开资料多强调标称亮点与通用场景。",
+          ? `站外资料《${gEv.title}》提到：${gEv.excerpt.slice(0, 100)}`
+          : "公开资料以常规情况介绍为主。",
         zhihuReality: zEv
-          ? `知乎答主 @${zEv.authorName} 实测反馈：${zEv.excerpt.slice(0, 150)}`
-          : "暂未检索到足够的知乎一手实测样本，结论待补充。",
+          ? `知乎答主 @${zEv.authorName} 实测：${zEv.excerpt.slice(0, 130)}`
+          : "暂未检索到足够的知乎一线实测样本。",
         verdict: zEv ? "conditional" : "insufficient",
         confidence: zEv ? "medium" : "low",
         keyNuance: zEv
-          ? "请点击右侧证据溯源查看知乎原文具体前提条件。"
+          ? "可点下方出处直接查看知乎答主原文与前提条件。"
           : "社区实测样本不足，建议谨慎验证。",
         evidenceIds: evIds,
         conditionOverrides: [],
@@ -494,8 +528,10 @@ function buildFallbackAudit(
 
 async function runStage3Audit(
   inputRaw: string,
+  scope: VerifyScope,
   plan: Stage1Plan,
-  pool: CuratedEvidencePool
+  pool: CuratedEvidencePool,
+  contextTitle?: string
 ): Promise<Stage3AuditOutput> {
   const allEvList = [...pool.globalIds, ...pool.zhihuIds].map((id) => {
     const e = pool.evidences[id];
@@ -518,54 +554,72 @@ async function runStage3Audit(
   }
 
   const systemPrompt = `你是「真尺 · GroundTruth」的实测核对员。
-用下面提供的真实知乎一线回答和站外资料，逐条核对每条说法是否成立，并写清在不同用户条件下结论会怎么变化。
-要求：
-1. 只能引用给定的来源 ID（如 "Z1"、"G2"），不要编造任何未给出的事实或数字。
+只依据下面提供的真实知乎一线回答和站外资料，逐条核对每条说法是否成立。
+铁律：
+1. 只能引用给定的来源 ID（如 "Z1"、"G2"），严禁编造任何未给出的事实或数字。
 2. 证据不够就如实标为 "insufficient"。
 3. verdict 只能取："supported"（实测成立）、"conditional"（有前提条件）、"debunked"（与实测不符）、"outdated"（信息过时）、"insufficient"（样本不足）。
-4. 语言像真人写实测总结一样直接、具体，少用破折号和“不仅…而且…”这类腔调。
-5. 只输出一个合法 JSON 对象，不要加 Markdown 代码块。`;
+4. 【最关键——证据反推条件维度 flipAxes】：
+   - 不要凭空乱猜条件维度！只有当上方知乎实测原文里「明确指出了导致结论反转的具体前提变量」（如地段/币种/流量模式/空间大小/预算）时，才提炼出 1–2 个最核心的 flipAxes（每维 2 个简洁选项）。
+   - 如果所核对的说法本身没有明确的条件分歧（比如在所有常见条件下都成立，或都不成立），flipAxes 必须返回空数组 []！
+   - 每个 flipAxis 的 defaultOptionId 必须代表「最常见/普通用户基准场景」，且该默认场景的结论就是 claim.verdict 本身；绝对不要给 defaultOptionId 写 conditionOverrides！conditionOverrides 只能写「非默认档位」且 newVerdict 必须和 claim.verdict 不同！
+5. 语言平实具体，像真人写实测笔记，不要堆砌破折号和套话。
+6. 只输出一个合法 JSON 对象，不要加 Markdown 代码块。`;
 
-  const userPrompt = `【用户原始输入】
+  const userPrompt = `${
+    contextTitle ? `【上下文背景（仅参考，不要偏离待核对说法）】\n${contextTitle}\n\n` : ""
+  }【待核对原始文本】
 ${inputRaw.slice(0, 600)}
 
-【已拆解的主张列表】
+【已确定的核对条目（共 ${plan.claims.length} 条，严格一一对应）】
 ${JSON.stringify(plan.claims)}
 
-【已定义的个人条件反转维度（flipAxes）】
-${JSON.stringify(plan.flipAxes)}
-
-【本次真实检索到的双源证据池（G开头=站外全网，Z开头=知乎社区）】
+【本次真实检索到的双源证据池（G开头=站外，Z开头=知乎）】
 ${JSON.stringify(allEvList)}
 
 请输出严格 JSON：
 {
-  "executiveVerdict": "用两句话一针见血给出整体审稿结论：什么情况下靠谱、什么情况下会踩坑。",
+  "executiveVerdict": "用 1-2 句平实具体的话给出整体判断。",
+  "flipAxes": [
+    {
+      "id": "简洁英文id",
+      "label": "4-6字中文维度名（必须直接来自上方证据提到的真实分歧点；若无明确条件分歧，整个 flipAxes 返回 []）",
+      "defaultOptionId": "opt_default",
+      "options": [
+        {"id": "opt_default", "label": "最常见基准情况（<=8字）", "description": "简短说明"},
+        {"id": "opt_alt", "label": "会导致结论反转的另一种情况（<=8字）", "description": "简短说明"}
+      ]
+    }
+  ],
   "claims": [
     {
-      "id": "必须对应上方 claims 的 id",
-      "globalStance": "全网/官方通常怎么宣称（40-80字）",
-      "zhihuReality": "知乎一线答主实测/踩坑到底怎么说，尽量带具体数字或反常识细节（60-120字）",
+      "id": "必须严格对应上方 claims 的 id",
+      "globalStance": "网上的常见说法或常规理解（30-70字）",
+      "zhihuReality": "知乎一线答主实测到底怎么说，尽量带具体数字或地段/条件细节（50-110字）",
       "verdict": "supported | conditional | debunked | outdated | insufficient",
       "confidence": "high | medium | low",
-      "keyNuance": "一句话点破最关键的隐藏前提或翻车原因（20-45字）",
+      "keyNuance": "一句话点清最关键的前提或误差（18-42字）",
       "evidenceIds": ["Z1", "G1"],
       "conditionOverrides": [
         {
           "axisId": "必须来自上方 flipAxes[].id",
-          "whenOptionId": "必须来自该维度 options[].id（优先写非默认档位，触发明显的结论变化）",
-          "newVerdict": "supported | conditional | debunked | outdated",
-          "overrideNote": "切换到该处境时，为什么结论会反转（25-55字）",
+          "whenOptionId": "必须是该维度的非默认选项（严禁填 defaultOptionId）",
+          "newVerdict": "必须与上面 verdict 不同的结论",
+          "overrideNote": "切到该条件后为什么结论变了（20-45字，须有上方证据支撑）",
           "triggerEvidenceId": "Z2"
         }
       ]
     }
   ],
   "hiddenGems": [
-    {"id": "Z3", "reason": "简短说明为何这条赞同不算最高但极有价值的知乎回答值得重点打捞（20-40字）"}
+    {"id": "Z3", "reason": "简短说明这条低赞回答为什么值得看（18-35字）"}
   ]
 }
-注意：请尽量为至少 2-3 条 claim 设计真实合理的 conditionOverrides，让用户切换 flipAxes 选项时能直观看到至少 1-2 个 verdict 发生反转或风险提示升级！`;
+${
+  scope === "quote"
+    ? "注意：本次为单句划词核验，请紧扣划选句本身判断，flipAxes 最多 1-2 个，若无真实条件反转请直接返回 []。"
+    : "注意：flipAxes 最多 2 个，必须真正能从上方知乎实测里找到依据，没有就返回 []。"
+}`;
 
   try {
     const res = await callLlm(
@@ -584,19 +638,29 @@ ${JSON.stringify(allEvList)}
 export async function runVerifyPipeline(
   inputRaw: string,
   options: {
+    scope?: VerifyScope;
+    contextTitle?: string;
     bypassCache?: boolean;
     followeeNames?: string[];
     onEvent?: (ev: VerifyStreamEvent) => void;
   } = {}
 ): Promise<VerifyReport> {
   const startedAt = Date.now();
+  const scope: VerifyScope = options.scope === "quote" ? "quote" : "full";
   const normalizedInput = inputRaw.trim();
   const emit = options.onEvent || (() => {});
   const followeeSet = new Set(options.followeeNames || []);
 
+  // Punctuation/whitespace-normalized cache key ensures identical quotes always return identical stable results
+  const cacheSeed = [
+    scope,
+    normalizeTextForCache(options.contextTitle || ""),
+    normalizeTextForCache(normalizedInput),
+  ].join("|");
+
   const cacheKey = crypto
     .createHash("sha256")
-    .update(normalizedInput.toLowerCase())
+    .update(cacheSeed)
     .digest("hex")
     .slice(0, 20);
 
@@ -624,26 +688,25 @@ export async function runVerifyPipeline(
 
   if (!isLiveModeConfigured()) {
     throw new ZhihuApiError(
-      "服务端未配置 ZHIHU_ACCESS_SECRET 或处于 Mock 模式，暂无法实时检索。你可以先体验内置精选核验案例。",
+      "服务端未配置 ZHIHU_ACCESS_SECRET 或处于演示模式，暂无法实时检索。",
       503,
       20001
     );
   }
 
-  // Stage 1: Claim Decomposition & Flip Axes Planning
+  // Stage 1: Focused Claim Decomposition (NO blind guessing of flipAxes!)
   emit({
     type: "stage",
     stage: 1,
-    message: "正在拆解里面的关键说法…",
-    detail: "提取待核对的要点，以及会影响结论的个人条件",
+    message: "正在拆解待核对的说法…",
   });
 
-  const plan = await runStage1Plan(normalizedInput);
+  const plan = await runStage1Plan(normalizedInput, scope, options.contextTitle);
   emit({
     type: "plan",
     topicTitle: plan.topicTitle,
     claimsPreview: plan.claims,
-    flipAxes: plan.flipAxes,
+    flipAxes: [],
     queries: { zhihu: plan.zhihuQueries, global: plan.globalQueries },
   });
 
@@ -652,7 +715,6 @@ export async function runVerifyPipeline(
     type: "stage",
     stage: 2,
     message: "正在检索全网资料与知乎实测…",
-    detail: `知乎 ${plan.zhihuQueries.length} 组关键词，全网 ${plan.globalQueries.length} 组关键词`,
   });
 
   const questionUrl = extractZhihuQuestionUrl(normalizedInput);
@@ -663,26 +725,27 @@ export async function runVerifyPipeline(
       return await fn();
     } catch (err) {
       if (err instanceof ZhihuApiError && err.isRateLimit) {
-        quotaNotice = "部分接口触发频率限制或当日额度上限，已自动降级为可用数据源。";
+        quotaNotice = "部分接口触发当日额度或频率限制，已使用当前可用来源。";
       }
       return fallback;
     }
   };
 
   const [zhihuBatches, globalBatches, questionAnswers] = await Promise.all([
-    Promise.all(plan.zhihuQueries.map((q) => safeFetch(() => searchZhihu(q, 8), []))),
-    Promise.all(plan.globalQueries.map((q) => safeFetch(() => searchGlobal(q, 12), []))),
+    Promise.all(
+      plan.zhihuQueries.map((q) => safeFetch(() => searchZhihu(q, 8), []))
+    ),
+    Promise.all(
+      plan.globalQueries.map((q) => safeFetch(() => searchGlobal(q, 12), []))
+    ),
     questionUrl
       ? safeFetch(() => fetchQuestionAnswers(questionUrl, 15), [])
       : Promise.resolve([] as RawQuestionAnswerItem[]),
   ]);
 
-  const rawZhihu = zhihuBatches.flat();
-  const rawGlobal = globalBatches.flat();
-
   const pool = curateRawItems(
-    rawZhihu,
-    rawGlobal,
+    zhihuBatches.flat(),
+    globalBatches.flat(),
     questionAnswers,
     followeeSet,
     quotaNotice
@@ -695,17 +758,22 @@ export async function runVerifyPipeline(
     questionAnswersCount: questionAnswers.length,
   });
 
-  // Stage 3: Signal Funnel Audit & Claim Stress-Test
+  // Stage 3: Evidence-Grounded Audit & Evidence-Driven Flip Axes Extraction
   emit({
     type: "stage",
     stage: 3,
-    message: "正在对照来源整理结论…",
-    detail: `过滤 ${pool.funnel.filteredNoise} 条重复或低质内容，核对 ${pool.funnel.retainedEvidence} 条有效来源`,
+    message: "正在对照知乎实测整理结论…",
   });
 
-  const audit = await runStage3Audit(normalizedInput, plan, pool);
+  const audit = await runStage3Audit(
+    normalizedInput,
+    scope,
+    plan,
+    pool,
+    options.contextTitle
+  );
 
-  // Merge LLM hidden gem annotations back into authentic evidence map (selective: max 3)
+  // Merge selective hidden gem annotations (max 3)
   if (Array.isArray(audit.hiddenGems) && audit.hiddenGems.length > 0) {
     const validGems = audit.hiddenGems
       .filter((g) => pool.evidences[g.id]?.source === "zhihu")
@@ -722,13 +790,40 @@ export async function runVerifyPipeline(
     }
   }
 
-  const validAxisOptionMap = new Map<string, Set<string>>();
-  for (const axis of plan.flipAxes) {
-    validAxisOptionMap.set(
-      axis.id,
-      new Set(axis.options.map((o) => o.id))
-    );
-  }
+  // Validate evidence-driven flipAxes (0 to 2 axes max)
+  const rawAxes: FlipAxis[] = Array.isArray(audit.flipAxes)
+    ? audit.flipAxes
+        .slice(0, 2)
+        .filter(
+          (a) =>
+            a &&
+            typeof a.id === "string" &&
+            typeof a.label === "string" &&
+            Array.isArray(a.options) &&
+            a.options.length >= 2
+        )
+        .map((axis, idx) => {
+          const opts = axis.options.slice(0, 3).map((o, oi) => ({
+            id: String(o.id || `opt_${oi + 1}`).trim(),
+            label: String(o.label || `选项 ${oi + 1}`).trim(),
+            description: String(o.description || "").trim(),
+          }));
+          const validDefault = opts.some((o) => o.id === axis.defaultOptionId)
+            ? String(axis.defaultOptionId)
+            : opts[0].id;
+          return {
+            id: String(axis.id || `axis_${idx + 1}`).trim(),
+            label: String(axis.label).trim(),
+            defaultOptionId: validDefault,
+            options: opts,
+          };
+        })
+    : [];
+
+  const axisLookup = new Map<string, FlipAxis>();
+  for (const ax of rawAxes) axisLookup.set(ax.id, ax);
+
+  const usedAxisIds = new Set<string>();
 
   const finalClaims: ClaimAudit[] = plan.claims.map((planned) => {
     const matched = audit.claims?.find((c) => c.id === planned.id);
@@ -736,34 +831,47 @@ export async function runVerifyPipeline(
       .filter((id) => Boolean(pool.evidences[id]))
       .slice(0, 5);
 
+    const baseVerdict = sanitizeVerdict(matched?.verdict);
+
+    // Hard Guard: NEVER allow defaultOptionId to trigger an override, and require an actual verdict change
     const overrides = (matched?.conditionOverrides || [])
-      .filter((ov) => validAxisOptionMap.get(ov.axisId)?.has(ov.whenOptionId))
       .map((ov) => ({
-        axisId: ov.axisId,
-        whenOptionId: ov.whenOptionId,
+        axisId: String(ov.axisId || "").trim(),
+        whenOptionId: String(ov.whenOptionId || "").trim(),
         newVerdict: sanitizeVerdict(ov.newVerdict),
         overrideNote: String(ov.overrideNote || "").trim(),
         triggerEvidenceId:
           ov.triggerEvidenceId && pool.evidences[ov.triggerEvidenceId]
             ? ov.triggerEvidenceId
             : validEvidenceIds[0],
-      }));
+      }))
+      .filter((ov) => {
+        const axis = axisLookup.get(ov.axisId);
+        if (!axis) return false;
+        const optExists = axis.options.some((o) => o.id === ov.whenOptionId);
+        if (!optExists) return false;
+        if (ov.whenOptionId === axis.defaultOptionId) return false;
+        if (ov.newVerdict === baseVerdict) return false;
+        return Boolean(ov.overrideNote);
+      });
+
+    overrides.forEach((ov) => usedAxisIds.add(ov.axisId));
 
     return {
       id: planned.id,
       claimText: planned.claimText,
       sourceSpan: planned.sourceSpan,
       globalStance:
-        matched?.globalStance?.trim() || "全网公开资料以常规参数与理想场景介绍为主。",
+        matched?.globalStance?.trim() || "公开资料以常规情况介绍为主。",
       zhihuReality:
-        matched?.zhihuReality?.trim() || "知乎检索到的实测细节有限，建议结合原文进一步核实。",
-      verdict: sanitizeVerdict(matched?.verdict),
+        matched?.zhihuReality?.trim() || "检索到的知乎实测细节有限，可点原文进一步了解。",
+      verdict: baseVerdict,
       confidence:
         matched?.confidence === "high" || matched?.confidence === "low"
           ? matched.confidence
           : "medium",
       keyNuance:
-        matched?.keyNuance?.trim() || "请展开关联知乎原文确认适用边界条件。",
+        matched?.keyNuance?.trim() || "可点出处查看知乎答主原文与前提条件。",
       evidenceIds:
         validEvidenceIds.length > 0
           ? validEvidenceIds
@@ -771,6 +879,9 @@ export async function runVerifyPipeline(
       conditionOverrides: overrides,
     };
   });
+
+  // Prune any flipAxis that has zero effective verdict flips — never show decorative fake toggles!
+  const effectiveFlipAxes = rawAxes.filter((ax) => usedAxisIds.has(ax.id));
 
   const hiddenGemsFinal = Object.values(pool.evidences).filter(
     (e) => e.isHiddenGem
@@ -786,18 +897,19 @@ export async function runVerifyPipeline(
     latencyMs: Date.now() - startedAt,
     executiveVerdict:
       audit.executiveVerdict?.trim() ||
-      "已完成全网口径与知乎一线实测对账，请切换下方个人处境滑块查看结论反转点。",
+      "已完成全网资料与知乎一线实测核对，点击来源可查看原回答。",
     funnel: {
       ...pool.funnel,
       hiddenGemsFound: hiddenGemsFinal,
     },
-    flipAxes: plan.flipAxes,
+    flipAxes: effectiveFlipAxes,
     claims: finalClaims,
     evidences: pool.evidences,
     quotaNotice: pool.quotaNotice,
   };
 
-  reportCache.set(cacheKey, report, 30 * 60 * 1000);
+  // Cache for 60 minutes for rock-solid consistency on repeated checks
+  reportCache.set(cacheKey, report, 60 * 60 * 1000);
   emit({ type: "report", report });
   return report;
 }

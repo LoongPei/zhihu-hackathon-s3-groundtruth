@@ -8,7 +8,12 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  let body: { input?: string; bypassCache?: boolean } = {};
+  let body: {
+    input?: string;
+    scope?: "full" | "quote";
+    contextTitle?: string;
+    bypassCache?: boolean;
+  } = {};
   try {
     body = await request.json();
   } catch {
@@ -29,6 +34,12 @@ export async function POST(request: Request) {
     );
   }
 
+  const scope: "full" | "quote" = body.scope === "quote" ? "quote" : "full";
+  const contextTitle =
+    typeof body.contextTitle === "string"
+      ? body.contextTitle.trim().slice(0, 160)
+      : undefined;
+
   const cookieStore = await cookies();
   const session = getSession(cookieStore.get(SESSION_COOKIE_NAME)?.value);
   const followeeNames = session?.user.followeeNames || [];
@@ -47,6 +58,8 @@ export async function POST(request: Request) {
 
       try {
         await runVerifyPipeline(input, {
+          scope,
+          contextTitle,
           bypassCache: Boolean(body.bypassCache),
           followeeNames,
           onEvent: send,
@@ -58,7 +71,10 @@ export async function POST(request: Request) {
             : err instanceof Error
             ? err.message
             : "核验管线发生未知错误";
-        const code = err instanceof ZhihuApiError && err.code ? String(err.code) : undefined;
+        const code =
+          err instanceof ZhihuApiError && err.code
+            ? String(err.code)
+            : undefined;
         send({ type: "error", message, code });
       } finally {
         try {
