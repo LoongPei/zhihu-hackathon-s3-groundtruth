@@ -8,87 +8,81 @@ import type {
 export const BRAND = {
   cnName: "真尺",
   enName: "GroundTruth",
-  fullTitle: "真尺 · GroundTruth",
+  fullTitle: "真尺",
   tagline: "全网看宣传，知乎看实测",
-  subtitle: "用知乎一线实测核对网上说法 · 知乎黑客松 S3",
+  subtitle: "贴一段宣传语或问题，用知乎一线实测帮你验真假。",
 };
 
 export const VERDICT_META: Record<
   VerdictType,
   {
     label: string;
-    enCode: string;
     short: string;
-    /** Alignment score from -1.0 (refuted) to +1.0 (verified) */
-    axisValue: number;
+    /** 0 = fully disputed, 50 = conditional, 100 = fully verified */
+    meterPercent: number;
     hex: string;
     bgHex: string;
-    badgeClass: string;
+    pillClass: string;
     highlightClass: string;
     underlineClass: string;
   }
 > = {
   supported: {
     label: "实测成立",
-    enCode: "VERIFIED",
     short: "成立",
-    axisValue: 0.82,
-    hex: "#0D7A5F",
-    bgHex: "#EAF6F1",
-    badgeClass: "border-[#0D7A5F]/30 bg-[#EAF6F1] text-[#0A624C]",
-    highlightClass: "bg-[#EAF6F1] text-[#0A5240]",
-    underlineClass: "decoration-[#0D7A5F]",
+    meterPercent: 90,
+    hex: "#16A34A",
+    bgHex: "#ECFDF3",
+    pillClass: "bg-[#ECFDF3] text-[#15803D]",
+    highlightClass: "bg-[#ECFDF3] text-[#14532D]",
+    underlineClass: "decoration-[#16A34A]",
   },
   conditional: {
-    label: "有前提条件",
-    enCode: "CONDITIONAL",
+    label: "看条件",
     short: "看条件",
-    axisValue: 0.08,
-    hex: "#B45309",
-    bgHex: "#FDF4E6",
-    badgeClass: "border-[#B45309]/30 bg-[#FDF4E6] text-[#92400E]",
-    highlightClass: "bg-[#FDF4E6] text-[#78350F]",
-    underlineClass: "decoration-[#B45309]",
+    meterPercent: 52,
+    hex: "#D97706",
+    bgHex: "#FFFBEB",
+    pillClass: "bg-[#FFFBEB] text-[#B45309]",
+    highlightClass: "bg-[#FFFBEB] text-[#78350F]",
+    underlineClass: "decoration-[#D97706]",
   },
   debunked: {
     label: "与实测不符",
-    enCode: "DISPUTED",
     short: "不符",
-    axisValue: -0.82,
-    hex: "#CC2E28",
-    bgHex: "#FDEEEC",
-    badgeClass: "border-[#CC2E28]/30 bg-[#FDEEEC] text-[#A8201B]",
-    highlightClass: "bg-[#FDEEEC] text-[#8F1B17]",
-    underlineClass: "decoration-[#CC2E28]",
+    meterPercent: 12,
+    hex: "#E11D48",
+    bgHex: "#FFF1F2",
+    pillClass: "bg-[#FFF1F2] text-[#BE123C]",
+    highlightClass: "bg-[#FFF1F2] text-[#881337]",
+    underlineClass: "decoration-[#E11D48]",
   },
   outdated: {
     label: "信息过时",
-    enCode: "OUTDATED",
     short: "过时",
-    axisValue: -0.45,
-    hex: "#525C6D",
-    bgHex: "#EFEFF2",
-    badgeClass: "border-[#525C6D]/30 bg-[#EFEFF2] text-[#3B4250]",
-    highlightClass: "bg-[#EFEFF2] text-[#333945]",
-    underlineClass: "decoration-[#525C6D]",
+    meterPercent: 30,
+    hex: "#64748B",
+    bgHex: "#F1F5F9",
+    pillClass: "bg-[#F1F5F9] text-[#475569]",
+    highlightClass: "bg-[#F1F5F9] text-[#334155]",
+    underlineClass: "decoration-[#64748B]",
   },
   insufficient: {
     label: "样本不足",
-    enCode: "INSUFFICIENT",
-    short: "样本不足",
-    axisValue: 0.0,
-    hex: "#0052D9",
-    bgHex: "#EDF3FE",
-    badgeClass: "border-[#0052D9]/30 bg-[#EDF3FE] text-[#0040AD]",
-    highlightClass: "bg-[#EDF3FE] text-[#003A9C]",
-    underlineClass: "decoration-[#0052D9]",
+    short: "待实测",
+    meterPercent: 50,
+    hex: "#0066FF",
+    bgHex: "#EFF6FF",
+    pillClass: "bg-[#EFF6FF] text-[#0052CC]",
+    highlightClass: "bg-[#EFF6FF] text-[#003D99]",
+    underlineClass: "decoration-[#0066FF]",
   },
 };
 
 export interface EvaluatedClaim {
   claim: ClaimAudit;
   effectiveVerdict: VerdictType;
-  axisScore: number;
+  meterPercent: number;
   flipped: boolean;
   activeOverride: ConditionOverride | null;
 }
@@ -100,28 +94,6 @@ const VERDICT_SEVERITY: Record<VerdictType, number> = {
   insufficient: 1,
   supported: 0,
 };
-
-function confidenceOffset(confidence: "high" | "medium" | "low"): number {
-  if (confidence === "high") return 0.08;
-  if (confidence === "low") return -0.08;
-  return 0;
-}
-
-export function computeAxisScore(
-  verdict: VerdictType,
-  confidence: "high" | "medium" | "low"
-): number {
-  const base = VERDICT_META[verdict].axisValue;
-  if (verdict === "insufficient") return 0;
-  const delta = confidenceOffset(confidence);
-  const raw = base >= 0 ? base + delta : base - delta;
-  return Number(Math.max(-0.96, Math.min(0.96, raw)).toFixed(2));
-}
-
-export function formatAxisScore(val: number): string {
-  const fixed = val.toFixed(2);
-  return val > 0 ? `+${fixed}` : fixed;
-}
 
 export function evaluateClaimWithConditions(
   claim: ClaimAudit,
@@ -135,7 +107,7 @@ export function evaluateClaimWithConditions(
     return {
       claim,
       effectiveVerdict: claim.verdict,
-      axisScore: computeAxisScore(claim.verdict, claim.confidence),
+      meterPercent: VERDICT_META[claim.verdict].meterPercent,
       flipped: false,
       activeOverride: null,
     };
@@ -151,31 +123,130 @@ export function evaluateClaimWithConditions(
   return {
     claim,
     effectiveVerdict: chosen.newVerdict,
-    axisScore: computeAxisScore(chosen.newVerdict, claim.confidence),
+    meterPercent: VERDICT_META[chosen.newVerdict].meterPercent,
     flipped: chosen.newVerdict !== claim.verdict,
     activeOverride: chosen,
   };
+}
+
+export interface OverallSummary {
+  percent: number;
+  headline: string;
+  toneHex: string;
+  pillClass: string;
+  counts: Record<VerdictType, number>;
+}
+
+export function summarizeOverall(evaluated: EvaluatedClaim[]): OverallSummary {
+  const counts: Record<VerdictType, number> = {
+    supported: 0,
+    conditional: 0,
+    debunked: 0,
+    outdated: 0,
+    insufficient: 0,
+  };
+  for (const item of evaluated) {
+    counts[item.effectiveVerdict] += 1;
+  }
+
+  const total = Math.max(evaluated.length, 1);
+  const avg = Math.round(
+    evaluated.reduce((s, item) => s + item.meterPercent, 0) / total
+  );
+
+  if (counts.supported === evaluated.length && evaluated.length > 0) {
+    return {
+      percent: avg,
+      headline: "基本与实测一致",
+      toneHex: "#16A34A",
+      pillClass: "bg-[#ECFDF3] text-[#15803D]",
+      counts,
+    };
+  }
+  if (counts.debunked >= Math.ceil(total * 0.6)) {
+    return {
+      percent: avg,
+      headline: "多数说法与实测不符",
+      toneHex: "#E11D48",
+      pillClass: "bg-[#FFF1F2] text-[#BE123C]",
+      counts,
+    };
+  }
+  if (counts.supported > counts.debunked && avg >= 62) {
+    return {
+      percent: avg,
+      headline: "整体靠谱，局部看条件",
+      toneHex: "#16A34A",
+      pillClass: "bg-[#ECFDF3] text-[#15803D]",
+      counts,
+    };
+  }
+  return {
+    percent: avg,
+    headline: "部分成立，很看个人条件",
+    toneHex: "#D97706",
+    pillClass: "bg-[#FFFBEB] text-[#B45309]",
+    counts,
+  };
+}
+
+export function buildZhihuCommentDraft(
+  report: VerifyReport,
+  selectedOptions: Record<string, string>
+): string {
+  const evaluated = report.claims.map((c) =>
+    evaluateClaimWithConditions(c, selectedOptions)
+  );
+  const disputedOrCond = evaluated.filter(
+    (x) => x.effectiveVerdict !== "supported"
+  );
+  const picks = (disputedOrCond.length > 0 ? disputedOrCond : evaluated).slice(
+    0,
+    2
+  );
+
+  const condText =
+    report.flipAxes.length > 0
+      ? report.flipAxes
+          .map((a) => {
+            const opt = a.options.find((o) => o.id === selectedOptions[a.id]);
+            return opt?.label;
+          })
+          .filter(Boolean)
+          .join("、")
+      : "";
+
+  const lines: string[] = [];
+  lines.push(
+    `补充一点站内一线实测视角${condText ? `（按「${condText}」情况看）` : ""}：`
+  );
+  picks.forEach((item, i) => {
+    const firstZhihuRef = item.claim.evidenceIds
+      .map((id) => report.evidences[id])
+      .find((e) => e?.source === "zhihu");
+    lines.push(
+      `${i + 1}. 关于「${item.claim.sourceSpan || item.claim.claimText}」：${
+        item.activeOverride?.overrideNote || item.claim.keyNuance
+      }${firstZhihuRef ? `（参考 @${firstZhihuRef.authorName} 实测）` : ""}`
+    );
+  });
+  return lines.join("\n");
 }
 
 export function buildZhihuReviewMarkdown(
   report: VerifyReport,
   selectedOptions: Record<string, string>
 ): string {
-  const lines: string[] = [];
   const evaluated = report.claims.map((c) =>
     evaluateClaimWithConditions(c, selectedOptions)
   );
-  const avgAxis =
-    evaluated.length > 0
-      ? evaluated.reduce((s, x) => s + x.axisScore, 0) / evaluated.length
-      : 0;
+  const overall = summarizeOverall(evaluated);
 
-  lines.push(`# ${report.topicTitle}（真尺核对记录）`);
+  const lines: string[] = [];
+  lines.push(`# ${report.topicTitle}`);
   lines.push("");
-  lines.push(
-    `> 综合匹配度：\`${formatAxisScore(avgAxis)}\`（-1.00 与实测不符，+1.00 实测成立）`
-  );
-  lines.push(`> 核心结论：${report.executiveVerdict}`);
+  lines.push(`> 核验结论：**${overall.headline}**`);
+  lines.push(`> ${report.executiveVerdict}`);
   lines.push("");
 
   if (report.flipAxes.length > 0) {
@@ -189,57 +260,36 @@ export function buildZhihuReviewMarkdown(
     lines.push("");
   }
 
-  lines.push("## 逐条核对");
-  lines.push("");
+  evaluated.forEach(({ claim, effectiveVerdict, flipped, activeOverride }, idx) => {
+    const meta = VERDICT_META[effectiveVerdict];
+    lines.push(`### ${idx + 1}. ${claim.claimText}`);
+    lines.push(
+      `- 结论：${meta.label}${
+        flipped
+          ? `（已随条件从「${VERDICT_META[claim.verdict].short}」变为「${meta.short}」）`
+          : ""
+      }`
+    );
+    lines.push(`- 常见说法：${claim.globalStance}`);
+    lines.push(`- 知乎实测：${claim.zhihuReality}`);
+    lines.push(`- 关键点：${activeOverride?.overrideNote || claim.keyNuance}`);
 
-  evaluated.forEach(
-    ({ claim, effectiveVerdict, axisScore, flipped, activeOverride }, idx) => {
-      const meta = VERDICT_META[effectiveVerdict];
-      const flipTag = flipped
-        ? `（条件变化：${VERDICT_META[claim.verdict].label} -> ${meta.label}）`
-        : "";
-      lines.push(`### ${idx + 1}. ${claim.claimText}`);
+    const refs = claim.evidenceIds
+      .map((id) => report.evidences[id])
+      .filter(Boolean);
+    if (refs.length > 0) {
       lines.push(
-        `- 核对结果：${meta.label}（${formatAxisScore(axisScore)}）${flipTag}`
+        `- 原文：${refs
+          .map(
+            (r) =>
+              `[${r.source === "zhihu" ? "知乎" : "站外"} · ${r.title}](${r.url})`
+          )
+          .join("；")}`
       );
-      lines.push(`- 全网常见说法：${claim.globalStance}`);
-      lines.push(`- 知乎一线实测：${claim.zhihuReality}`);
-      lines.push(
-        `- 关键差异：${activeOverride?.overrideNote || claim.keyNuance}`
-      );
-
-      const refs = claim.evidenceIds
-        .map((id) => report.evidences[id])
-        .filter(Boolean);
-      if (refs.length > 0) {
-        lines.push(
-          `- 原文链接：${refs
-            .map(
-              (r) =>
-                `[${r.source === "zhihu" ? "知乎" : "站外"} · ${r.title}](${r.url})`
-            )
-            .join("；")}`
-        );
-      }
-      lines.push("");
     }
-  );
-
-  const gems = Object.values(report.evidences).filter((e) => e.isHiddenGem);
-  if (gems.length > 0) {
-    lines.push("## 值得一看的低赞好答");
     lines.push("");
-    gems.forEach((g) => {
-      lines.push(
-        `- [${g.title}](${g.url})（@${g.authorName}，${g.voteUpCount ?? "-"} 赞）：${g.hiddenGemReason || g.excerpt.slice(0, 80)}`
-      );
-    });
-    lines.push("");
-  }
+  });
 
-  lines.push(
-    `整理自「${BRAND.fullTitle}」：共检索 ${report.funnel.totalScanned} 条内容，过滤 ${report.funnel.filteredNoise} 条重复或低质信息，保留 ${report.funnel.retainedEvidence} 条参考来源。`
-  );
-
+  lines.push(`整理自「真尺 GroundTruth」· 所有结论均附知乎原帖链接`);
   return lines.join("\n");
 }

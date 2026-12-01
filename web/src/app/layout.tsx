@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "真尺 · GroundTruth｜全网看宣传，知乎看实测",
+  title: "真尺 · 全网看宣传，知乎看实测",
   description:
-    "知乎黑客松 S3 参赛作品（GroundTruth 队）：贴一段产品卖点、技术评测或求职攻略，对照知乎一线实测逐条核对，切换自身条件实时看哪些结论会反转。",
+    "知乎黑客松 S3 参赛作品：贴一段宣传语或直接在知乎刷回答时划词唤起，用知乎一线实测帮你一眼辨真伪。",
 };
 
 export default function RootLayout({
@@ -14,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN">
-      <body className="editorial-paper min-h-screen text-[#111318] antialiased selection:bg-[#0052D9] selection:text-white">
+      <body className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] selection:bg-[#0066FF] selection:text-white">
         {children}
       </body>
     </html>

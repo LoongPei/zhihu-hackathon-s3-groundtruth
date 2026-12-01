@@ -3,21 +3,36 @@ import type { PresetEntry } from "@/lib/types";
 export const PRESET_ENTRIES: PresetEntry[] = [
   {
     id: "preset-sglang-vllm",
-    categoryCode: "01 / AI INFRA",
-    tag: "AI 工程选型",
-    title: "SGLang vs vLLM 生产部署实测核对",
+    categoryCode: "AI",
+    tag: "技术选型",
+    title: "SGLang vs vLLM 生产部署核对",
+    shortQuestion: "SGLang 真比 vLLM 快 5 倍？",
     inputPrompt:
       "网上都在说：SGLang 靠 RadixAttention 在所有推理场景下吞吐量都碾压 vLLM 3-5 倍，而且零配置就能稳定跑生产环境，新项目直接无脑上 SGLang 取代 vLLM 就对了。",
-    summary: "拿知乎单卡 A100 压测和多机部署复盘，逐条核对网上关于 SGLang 全面碾压 vLLM 的说法。",
+    summary: "对照知乎 A100 实测与多机落地复盘，看它是不是真的全面碾压。",
+    zhihuAnswer: {
+      questionTitle: "2026 年做大模型生产部署，SGLang 和 vLLM 该怎么选？",
+      questionStats: "4,820 人关注 · 138 个回答",
+      authorName: "AI 架构快评",
+      authorBio: "大模型部署方案分享",
+      voteCount: "1.4K",
+      commentCount: 92,
+      publishDate: "2026-11-18",
+      paragraphs: [
+        "今年帮好几个团队做推理选型，说个暴论：别再纠结老方案了。SGLang 靠 RadixAttention 在所有推理场景下吞吐量都碾压 vLLM 3-5 倍，基准测试数据摆在那里，差距非常直观。",
+        "而且部署门槛也比以前低多了，官方镜像一条命令就能拉起服务，基本做到零配置就能稳定跑生产环境，省下大量人力去折腾显存和调度参数。",
+        "如果你今年刚立项，不用犹豫，新项目直接无脑上 SGLang 取代 vLLM 就对了，一步到位省得后面再迁移。",
+      ],
+    },
     report: {
       id: "preset_sglang_vllm_v1",
       mode: "preset",
       inputRaw:
         "网上都在说：SGLang 靠 RadixAttention 在所有推理场景下吞吐量都碾压 vLLM 3-5 倍，而且零配置就能稳定跑生产环境，新项目直接无脑上 SGLang 取代 vLLM 就对了。",
-      topicTitle: "SGLang vs vLLM 生产部署实测核对",
+      topicTitle: "SGLang vs vLLM 生产部署实测",
       generatedAt: "2026-12-01T07:00:00.000Z",
       executiveVerdict:
-        "在多轮对话或 Agent 这种大量复用长前缀的场景里，SGLang 吞吐优势很明显；但「所有场景快 3–5 倍」和「零配置直接上生产」都不符合一线实测。随机短请求多、或小团队更看重排错资料和稳定性时，vLLM 反而更省心。",
+        "多轮对话和 Agent 场景下 SGLang 确实快不少，但「全场景快 3–5 倍」和「零配置直接上生产」都不符合知乎一线实测。随机短请求多或小团队求稳时，vLLM 更省心。",
       funnel: {
         totalScanned: 24,
         zhihuRawCount: 14,
@@ -35,52 +50,52 @@ export const PRESET_ENTRIES: PresetEntry[] = [
       flipAxes: [
         {
           id: "workload",
-          label: "请求流量特征",
+          label: "请求类型",
           defaultOptionId: "prefix_heavy",
           options: [
             {
               id: "prefix_heavy",
-              label: "Agent / 多轮长上下文",
-              description: "System Prompt 或历史对话高度复用",
+              label: "多轮 / Agent",
+              description: "提示词和上下文大量复用",
             },
             {
               id: "random_short",
-              label: "独立随机短请求",
-              description: "请求间几乎无共享前缀",
+              label: "随机短请求",
+              description: "请求之间几乎不重复",
             },
           ],
         },
         {
           id: "ops_maturity",
-          label: "团队运维与排错能力",
+          label: "团队配置",
           defaultOptionId: "small_fast",
           options: [
             {
               id: "small_fast",
-              label: "小团队快上 / 重稳定性",
-              description: "不希望深扒底层 CUDA 与集群调度报错",
+              label: "小团队求稳",
+              description: "不想深扒底层报错",
             },
             {
               id: "infra_team",
-              label: "专职 Infra 压榨性能",
-              description: "能跟进高频迭代并针对业务调优",
+              label: "专职 Infra",
+              description: "有精力针对业务压榨性能",
             },
           ],
         },
         {
           id: "hardware",
-          label: "集群部署规模",
+          label: "部署规模",
           defaultOptionId: "single_node",
           options: [
             {
               id: "single_node",
-              label: "单卡 / 单机（4090 / A100）",
-              description: "中小模型私有化或研发测试",
+              label: "单卡 / 单机",
+              description: "4090 或单机 A100",
             },
             {
               id: "multi_node",
-              label: "多机多卡高并发生产",
-              description: "需跨机 PD 分离与精细监控",
+              label: "多机多卡",
+              description: "跨机高并发集群",
             },
           ],
         },
@@ -88,15 +103,15 @@ export const PRESET_ENTRIES: PresetEntry[] = [
       claims: [
         {
           id: "c1",
-          claimText: "SGLang 靠 RadixAttention 在所有推理场景下吞吐量都碾压 vLLM 3–5 倍",
+          claimText: "SGLang 在所有场景下吞吐量都碾压 vLLM 3–5 倍",
           sourceSpan: "在所有推理场景下吞吐量都碾压 vLLM 3-5 倍",
           globalStance:
-            "官方博客与多家技术媒体基准评测重点展示多轮对话、Few-shot 与结构化输出场景下 RadixAttention 带来的数倍吞吐提升。",
+            "官方博客和评测多选多轮对话、Few-shot 等高前缀复用场景，数字非常亮眼。",
           zhihuReality:
-            "知乎一线答主在单卡 A100 的 90 组对照压测与单卡 4090 横评中指出：高倍加速高度依赖「前缀缓存命中率」；一旦切换到无前缀复用的随机请求，两者吞吐差距迅速收窄，部分配置下打平甚至反超。",
+            "知乎单卡 A100 90 组压测和 4090 横评显示：高加速强依赖前缀命中率；换到随机短请求后差距大幅缩小，部分配置下甚至打平。",
           verdict: "supported",
           confidence: "high",
-          keyNuance: "默认按多轮 Agent 长上下文场景实测成立；一旦换到独立随机短请求，3–5 倍优势瞬间翻车。",
+          keyNuance: "多轮 Agent 场景成立；换到随机短请求后，3–5 倍优势直接失效。",
           evidenceIds: ["Z1", "Z2", "G1"],
           conditionOverrides: [
             {
@@ -104,22 +119,22 @@ export const PRESET_ENTRIES: PresetEntry[] = [
               whenOptionId: "random_short",
               newVerdict: "debunked",
               overrideNote:
-                "在独立随机短请求下 RadixAttention 命中率极低，「碾压 3–5 倍」的说法直接翻车，必须拿自身真实回放流量压测再选。",
+                "随机短请求下前缀缓存几乎命不中，「碾压 3–5 倍」直接不成立。",
               triggerEvidenceId: "Z1",
             },
           ],
         },
         {
           id: "c2",
-          claimText: "SGLang 零配置就能稳定跑生产环境，开箱即用无运维负担",
+          claimText: "零配置就能稳定跑生产环境",
           sourceSpan: "零配置就能稳定跑生产环境",
           globalStance:
-            "快速上手教程与媒体解读常展示一条启动命令即可跑通 OpenAI 兼容服务，给人「零配置上生产」的印象。",
+            "快速上手教程通常展示一条启动命令，容易让人以为直接能扛生产流量。",
           zhihuReality:
-            "多位知乎生产落地答主反馈：真正上线后仍需针对显存占比、chunked prefill、多机通信与具体卡型调优参数；且版本迭代极快，小团队缺乏专职 Infra 排查偶发 OOM 与兼容性坑时运维成本不低。",
+            "一线落地答主反馈：上线后仍要调显存占比、chunked prefill 和多机通信参数，版本迭代快，小团队排错成本并不低。",
           verdict: "debunked",
           confidence: "high",
-          keyNuance: "本地跑通 Demo 很容易，但生产环境调参、显存边界与多机部署远非「零配置」。",
+          keyNuance: "本地跑通很简单，但线上压测、显存边界和多机运维远不是零配置。",
           evidenceIds: ["Z3", "Z4", "G2"],
           conditionOverrides: [
             {
@@ -127,30 +142,22 @@ export const PRESET_ENTRIES: PresetEntry[] = [
               whenOptionId: "infra_team",
               newVerdict: "conditional",
               overrideNote:
-                "若团队具备专职推理引擎调优能力，SGLang 的性能上限值得投入调参成本，可控性显著提升。",
+                "有专职 Infra 团队调优时，前期配置成本可控，能换回更高的吞吐上限。",
               triggerEvidenceId: "Z3",
-            },
-            {
-              axisId: "hardware",
-              whenOptionId: "multi_node",
-              newVerdict: "debunked",
-              overrideNote:
-                "多机多卡场景涉及网络拓扑、并行策略与版本对齐，必须严格按集群文档做压测验证。",
-              triggerEvidenceId: "Z4",
             },
           ],
         },
         {
           id: "c3",
-          claimText: "新项目可以直接无脑用 SGLang 全面取代 vLLM",
+          claimText: "新项目直接无脑用 SGLang 取代 vLLM",
           sourceSpan: "新项目直接无脑上 SGLang 取代 vLLM 就对了",
           globalStance:
-            "部分社区讨论将两者渲染成「新一代完全替代上一代」的零和博弈。",
+            "部分技术自媒体把两者描绘成新一代完全淘汰上一代。",
           zhihuReality:
-            "知乎高赞深度对比指出：vLLM 在生态兼容度、新模型首发适配速度、企业级部署工具链与排错资料厚度上依然领先；正确姿势是拿自身业务请求分布各跑一轮压测，而非盲目站队。",
+            "知乎高赞对比指出：vLLM 在新模型首发支持、生态工具链和排错资料厚度上依然领先，建议拿自己真实流量各跑一轮再选。",
           verdict: "debunked",
           confidence: "high",
-          keyNuance: "小团队重稳定性时盲目放弃 vLLM 生态风险很高，两者是互补而非绝对替代。",
+          keyNuance: "小团队求稳上线时，直接弃用 vLLM 成熟生态反而容易踩冷门坑。",
           evidenceIds: ["Z2", "Z3", "Z5"],
           conditionOverrides: [
             {
@@ -158,7 +165,7 @@ export const PRESET_ENTRIES: PresetEntry[] = [
               whenOptionId: "infra_team",
               newVerdict: "conditional",
               overrideNote:
-                "当具备专职 Infra 且业务以高前缀复用为主时，用 SGLang 作为核心推理后端具备明确收益。",
+                "专职 Infra 且偏多轮 Agent 业务时，选 SGLang 作为主力推理框架很值得。",
               triggerEvidenceId: "Z2",
             },
           ],
@@ -217,7 +224,7 @@ export const PRESET_ENTRIES: PresetEntry[] = [
           verbatimVerified: true,
           rawCharCount: 1017,
           commentCounterpoint:
-            "评论区一线用户补充：新版 vLLM 的 Automatic Prefix Caching 也在快速追近，选型前别只看半年前的老 Benchmark。",
+            "评论区补充：新版 vLLM 的 Automatic Prefix Caching 也在快速追近，选型前别只看半年前的老 Benchmark。",
         },
         Z4: {
           id: "Z4",
@@ -282,21 +289,36 @@ export const PRESET_ENTRIES: PresetEntry[] = [
   },
   {
     id: "preset-gba-commute",
-    categoryCode: "02 / BAY AREA",
-    tag: "湾区职场决策",
+    categoryCode: "GBA",
+    tag: "湾区通勤",
     title: "港深双城通勤：省钱还是耗精力？",
+    shortQuestion: "港深通勤每天只要半小时？",
     inputPrompt:
       "社交平台都在推港深双城通勤：在香港拿高薪低税，住深圳福田/南山享受大房子和低物价，每天过关只要半小时，而且长期坚持毫无压力，性价比直接拉满。",
-    summary: "对照知乎跨境打工人的门到门耗时记录，核对双城通勤的真实成本。",
+    summary: "对照知乎跨境打工人的门到门耗时记录，看清真实成本。",
+    zhihuAnswer: {
+      questionTitle: "在香港上班、住深圳每天双城通勤，真的像网上说的那么香吗？",
+      questionStats: "12,340 人关注 · 419 个回答",
+      authorName: "大湾区生活研究所",
+      authorBio: "港漂安家与通勤攻略",
+      voteCount: "2.1K",
+      commentCount: 164,
+      publishDate: "2026-11-12",
+      paragraphs: [
+        "作为一个刚搬到福田口岸旁边的港漂，真后悔没早点这样选。香港拿高薪低税，住深圳福田/南山享受大房子和低物价，同样一万块在深圳能住两居室，在香港只能租个小单间。",
+        "大家最担心的过关其实早就不是问题了，高铁福田到西九龙才 14 分钟，刷脸通关也很丝滑，每天过关只要半小时，跟在市内坐地铁上班没太大差别。",
+        "算下来每个月净省大几千块，周末还能随时吃喝玩乐，长期坚持毫无压力，性价比直接拉满，强烈推荐刚来香港工作的同学直接冲。",
+      ],
+    },
     report: {
       id: "preset_gba_commute_v1",
       mode: "preset",
       inputRaw:
         "社交平台都在推港深双城通勤：在香港拿高薪低税，住深圳福田/南山享受大房子和低物价，每天过关只要半小时，而且长期坚持毫无压力，性价比直接拉满。",
-      topicTitle: "港深双城通勤：省钱还是耗精力？",
+      topicTitle: "港深双城通勤实测核对",
       generatedAt: "2026-12-01T07:00:00.000Z",
       executiveVerdict:
-        "房租和餐饮差价是真的，但「每天过关只要半小时」漏算了排队、安检和换乘。只有在科学园、沙田等东铁沿线上班且作息弹性时才划算，港岛加班岗很容易半年内因为精力耗干搬回香港。",
+        "房租和餐饮差价是真的，但「每天过关只要半小时」漏算了排队、安检和换乘。只有在科学园、沙田等东铁沿线上班且作息弹性时才划算，港岛加班岗很容易半年内搬回香港。",
       funnel: {
         totalScanned: 19,
         zhihuRawCount: 12,
@@ -313,35 +335,35 @@ export const PRESET_ENTRIES: PresetEntry[] = [
       flipAxes: [
         {
           id: "hk_office",
-          label: "香港办公地点",
+          label: "香港公司位置",
           defaultOptionId: "hk_island",
           options: [
             {
               id: "new_territories",
-              label: "科学园 / 沙田 / 九龙塘沿线",
-              description: "东铁线直达，过关后换乘少",
+              label: "科学园 / 东铁沿线",
+              description: "过关后直达，换乘少",
             },
             {
               id: "hk_island",
-              label: "中环 / 金钟 / 港岛线",
-              description: "需跨海换乘，单程极易超 90 分钟",
+              label: "中环 / 港岛线",
+              description: "跨海换乘，单程多超 90 分钟",
             },
           ],
         },
         {
           id: "overtime",
-          label: "加班与弹性程度",
+          label: "出勤与加班",
           defaultOptionId: "normal_965",
           options: [
             {
               id: "hybrid_flex",
-              label: "混合办公 / 准点下班",
-              description: "每周去港 2–3 天，能错峰过关",
+              label: "混合办公 / 不加班",
+              description: "每周去港 2–3 天，可错峰",
             },
             {
               id: "normal_965",
-              label: "每日坐班 / 偶发晚归",
-              description: "固定早晚高峰，甚至赶末班口岸",
+              label: "每天坐班 / 常晚归",
+              description: "卡早晚高峰与闭关时间",
             },
           ],
         },
@@ -349,15 +371,15 @@ export const PRESET_ENTRIES: PresetEntry[] = [
       claims: [
         {
           id: "c1",
-          claimText: "每天跨境过关只要半小时，和市内通勤差不多",
+          claimText: "每天过关只要半小时，和市内通勤差不多",
           sourceSpan: "每天过关只要半小时",
           globalStance:
-            "短视频攻略常仅计算高铁福田到西九龙的 14 分钟车程或口岸刷卡 5 分钟，得出「半小时跨城」口径。",
+            "短视频常只算高铁福田到西九龙的 14 分钟车程或刷卡 5 分钟。",
           zhihuReality:
-            "知乎跨境实测答主拆解门到门账单：住处到口岸 + 排队安检 + 东铁换乘 + 步行到写字楼，单程真实耗时多在 75–110 分钟，早晚高峰与台风天还会额外拉长。",
+            "知乎跨境实测拆解门到门账单：走到口岸 + 安检排队 + 换乘东铁和港岛线，单程普遍 75–110 分钟。",
           verdict: "debunked",
           confidence: "high",
-          keyNuance: "14 分钟只是站到站，不含两头安检、候车与换乘，门到门往返普遍 3 小时左右。",
+          keyNuance: "14 分钟只是站到站，门到门往返普遍要 3 小时。",
           evidenceIds: ["Z1", "G1"],
           conditionOverrides: [
             {
@@ -365,22 +387,21 @@ export const PRESET_ENTRIES: PresetEntry[] = [
               whenOptionId: "new_territories",
               newVerdict: "conditional",
               overrideNote:
-                "若住福田口岸附近且在科学园 / 沙田上班，单程可压到 50–65 分钟，接近一线城市常规通勤。",
+                "住福田口岸旁且在科学园 / 沙田上班，单程可压到 50–65 分钟，比较能接受。",
               triggerEvidenceId: "Z1",
             },
           ],
         },
         {
           id: "c2",
-          claimText: "住深圳在香港上班，算完交通费每月仍能省下大笔开销",
+          claimText: "住深圳在香港上班，扣除交通费每月仍能省大笔开销",
           sourceSpan: "住深圳福田/南山享受大房子和低物价",
-          globalStance:
-            "对比同面积房租与外出就餐价格，深圳普遍便宜 40%–60%，直观账面结余显著。",
+          globalStance: "同面积房租和餐饮，深圳比香港便宜约 40%–60%。",
           zhihuReality:
-            "知乎答主细算交通账：每日跨境地铁 / 高铁月交通费约 1,500–2,600 港币；扣除交通费后房租净省仍可达 5,000–8,000 港币，但前提是你能承受长期早起与社交时间压缩。",
+            "扣除每月 1,500–2,600 港币跨境交通费后，净省仍可达 5,000–8,000 港币，但换来的是每月 40+ 小时路途耗时。",
           verdict: "supported",
           confidence: "high",
-          keyNuance: "金钱账确实划算，但本质是用每月 40+ 小时通勤时间换取房租与居住面积溢价。",
+          keyNuance: "钱确实省下了，本质是用通勤时间换居住面积。",
           evidenceIds: ["Z2", "G1"],
           conditionOverrides: [
             {
@@ -388,21 +409,21 @@ export const PRESET_ENTRIES: PresetEntry[] = [
               whenOptionId: "hybrid_flex",
               newVerdict: "supported",
               overrideNote:
-                "每周只需过港 2–3 天时，交通费减半且精力损耗可控，双城性价比进入最佳甜点区。",
+                "每周只过港 2–3 天时交通费减半、精力充裕，性价比最高。",
               triggerEvidenceId: "Z2",
             },
           ],
         },
         {
           id: "c3",
-          claimText: "长期双城通勤毫无压力，适合绝大多数赴港打工人",
+          claimText: "长期双城通勤毫无压力，适合多数赴港打工人",
           sourceSpan: "长期坚持毫无压力，性价比直接拉满",
-          globalStance: "种草贴多展示刚入住大平层的首月蜜月期体验。",
+          globalStance: "种草贴多分享刚搬进大房子的头一两个月。",
           zhihuReality:
-            "多名坚持 1 年以上的知乎答主复盘：一旦遇到加班赶不上罗湖 / 福田闭关时间、或下班精疲力竭还要过两道关，半年后弃坑回香港合租的比例极高。",
+            "多名满 1 年答主复盘：一旦加班赶不上口岸闭关，或下班精疲力竭还要过两道关，半年后搬回香港的人很多。",
           verdict: "debunked",
           confidence: "medium",
-          keyNuance: "每日全勤坐班叠加口岸闭关焦虑，半年内弃坑回香港合租比例很高。",
+          keyNuance: "每天全勤叠加闭关焦虑，半年内弃坑比例很高。",
           evidenceIds: ["Z2", "Z3"],
           conditionOverrides: [
             {
@@ -410,7 +431,7 @@ export const PRESET_ENTRIES: PresetEntry[] = [
               whenOptionId: "hybrid_flex",
               newVerdict: "supported",
               overrideNote:
-                "每周仅需过港 2–3 天且不赶末班口岸时，双城通勤从「精力透支」反转为性价比版本答案。",
+                "混合办公且不赶末班口岸时，双城通勤从耗精力变成真香方案。",
               triggerEvidenceId: "Z2",
             },
           ],
@@ -433,7 +454,7 @@ export const PRESET_ENTRIES: PresetEntry[] = [
           verbatimVerified: true,
           rawCharCount: 890,
           isHiddenGem: true,
-          hiddenGemReason: "逐段精确记录门到门分钟数，避开了营销号只算高铁车程的话术陷阱",
+          hiddenGemReason: "逐段记了门到门分钟数，直接拆穿只算高铁车程的说法",
         },
         Z2: {
           id: "Z2",
@@ -451,7 +472,7 @@ export const PRESET_ENTRIES: PresetEntry[] = [
           verbatimVerified: true,
           rawCharCount: 1120,
           commentCounterpoint:
-            "评论区补充：别忘了算进香港永居满七年审核时的居住连续性与合理说明成本。",
+            "评论区补充：别忘了算进香港永居满七年审核时的居住连续性说明。",
         },
         Z3: {
           id: "Z3",
@@ -487,21 +508,36 @@ export const PRESET_ENTRIES: PresetEntry[] = [
   },
   {
     id: "preset-washer-dryer",
-    categoryCode: "03 / CONSUMER",
-    tag: "高客单消费避坑",
-    title: "15kg 洗烘一体机能替代独立烘干机吗？",
+    categoryCode: "HOME",
+    tag: "家电避坑",
+    title: "15kg 洗烘一体机能替代烘干机吗？",
+    shortQuestion: "洗烘一体机真能免清毛絮？",
     inputPrompt:
       "电商页面宣传：新款 15kg 旗舰洗烘一体机一步到位，全家床品四件套一次洗烘即穿，自带水冲自洁终身免清理毛絮，完全没必要买分体洗烘套装。",
-    summary: "拿知乎拆机师傅和多年用户的长测记录，逐条核对洗烘一体机的宣传卖点。",
+    summary: "对照知乎拆机师傅和多年用户的长测，看清一体机短板。",
+    zhihuAnswer: {
+      questionTitle: "家里装修，买旗舰洗烘一体机还是分体洗烘套装？",
+      questionStats: "28,600 人关注 · 612 个回答",
+      authorName: "家居好物精选",
+      authorBio: "家电选购评测",
+      voteCount: "3.2K",
+      commentCount: 215,
+      publishDate: "2026-11-08",
+      paragraphs: [
+        "实话讲，现在旗舰一体机技术已经非常成熟了，新款 15kg 旗舰机型空间省了一半，全家床品四件套一次洗烘即穿，晚上丢进去早上直接拿出来叠好，不用半夜起来倒腾衣物。",
+        "至于很多人担心的毛絮问题，新一代机型自带水冲自洁终身免清理毛絮，每次洗完自动冲洗冷凝器，比传统烘干机每次手动掏滤网省事多了。",
+        "所以除非你家阳台实在空得没处放，否则完全没必要买分体洗烘套装，一台旗舰一体机颜值和体验一步到位。",
+      ],
+    },
     report: {
       id: "preset_washer_dryer_v1",
       mode: "preset",
       inputRaw:
         "电商页面宣传：新款 15kg 旗舰洗烘一体机一步到位，全家床品四件套一次洗烘即穿，自带水冲自洁终身免清理毛絮，完全没必要买分体洗烘套装。",
-      topicTitle: "15kg 洗烘一体机能替代独立烘干机吗？",
+      topicTitle: "15kg 洗烘一体机卖点核对",
       generatedAt: "2026-12-01T07:00:00.000Z",
       executiveVerdict:
-        "省空间是它最实在的优点，但「15kg 一次洗烘」和「终身免清毛絮」在知乎拆机与长测里翻车最多。一体机的实际烘干上限远低于洗涤标称，而且没有独立滤网的机型用满一年后，风道积毛会让烘干越来越慢。",
+        "省空间是它最实在的优点，但「15kg 一次洗烘」和「终身免清毛絮」在知乎拆机和长测里翻车最多。只要阳台放得下两台，分体洗烘套装体验和效率明显更好。",
       funnel: {
         totalScanned: 22,
         zhihuRawCount: 15,
@@ -518,35 +554,35 @@ export const PRESET_ENTRIES: PresetEntry[] = [
       flipAxes: [
         {
           id: "space",
-          label: "阳台 / 卫生间摆放空间",
+          label: "阳台空间",
           defaultOptionId: "can_stack",
           options: [
             {
               id: "strict_single",
-              label: "仅有一个机位（放不下叠放）",
-              description: "高度或水电受限，物理上只能放一台",
+              label: "只能放一台",
+              description: "物理上放不下上下叠放",
             },
             {
               id: "can_stack",
-              label: "可以上下叠放或并排两台",
-              description: "具备独立分体套装摆放条件",
+              label: "放得下两台",
+              description: "可以上下叠放或并排",
             },
           ],
         },
         {
           id: "pet_bedding",
-          label: "养宠 / 高频烘床品需求",
+          label: "烘干频率与养宠",
           defaultOptionId: "high_demand",
           options: [
             {
               id: "low_demand",
-              label: "仅偶尔梅雨季应急烘干",
-              description: "平时以晾晒为主，无宠物掉毛",
+              label: "偶尔梅雨应急",
+              description: "平时晾晒，不养宠",
             },
             {
               id: "high_demand",
-              label: "高频烘干 / 有宠物 / 常烘四件套",
-              description: "对蓬松度、除毛与连洗效率要求高",
+              label: "高频烘干 / 养宠",
+              description: "常烘四件套或宠物掉毛",
             },
           ],
         },
@@ -554,43 +590,42 @@ export const PRESET_ENTRIES: PresetEntry[] = [
       claims: [
         {
           id: "c1",
-          claimText: "标称 15kg 大容量，全家床品四件套一次洗完直接烘干即穿",
+          claimText: "15kg 大容量，全家床品四件套一次洗烘即穿",
           sourceSpan: "全家床品四件套一次洗烘即穿",
-          globalStance: "电商详情页大字突出 12–15kg 超大容量与「洗烘一气呵成、即洗即穿」。",
+          globalStance: "电商详情页大字标 12–15kg 洗涤容量，强调一次洗烘即穿。",
           zhihuReality:
-            "知乎家电实测与说明书小字对账揭示：洗涤标称 10–15kg 对应烘干额定容量往往缩水到 6–8kg，混合程序实际想烘得蓬松不皱，单筒放 4–5kg 已经是舒适上限，厚床品容易缠绕夹生。",
+            "说明书小字和实测显示烘干额定容量只有洗涤的一半多；想烘得蓬松不皱，单筒 4–5kg 就是上限，厚四件套容易缠绕夹生。",
           verdict: "debunked",
           confidence: "high",
-          keyNuance: "洗涤容量 ≠ 烘干容量，内筒物理容积决定了塞满必褶皱、必夹生。",
+          keyNuance: "洗涤容量不等于烘干容量，塞满一定会皱且烘不透。",
           evidenceIds: ["Z1", "G1"],
           conditionOverrides: [
             {
               axisId: "pet_bedding",
               whenOptionId: "low_demand",
               newVerdict: "conditional",
-              overrideNote: "单身或两口之家日常少量衣物应急烘干时，控制半筒以内仍可接受。",
+              overrideNote: "单人或两口之家每次只放半筒应急烘干，体验尚可接受。",
               triggerEvidenceId: "Z1",
             },
           ],
         },
         {
           id: "c2",
-          claimText: "自带水冲自清洁风道，终身免清理毛絮",
+          claimText: "水冲自洁风道，终身免清理毛絮",
           sourceSpan: "自带水冲自洁终身免清理毛絮",
-          globalStance: "宣传页强调「风道自清洁、告别手动清滤网」。",
+          globalStance: "宣传页强调风道自清洁，告别手动掏滤网。",
           zhihuReality:
-            "知乎多名拆机答主实拍使用 1–2 年后的一体机内部：缺乏独立大面积物理绒毛滤网时，细小纤维与宠物毛发仍会在冷凝风道堆积，导致烘干时间从 2 小时拖长到 4 小时且产生异味。",
+            "知乎拆机师傅实拍 1–2 年机型：没有独立物理滤网时，湿毛絮和宠物毛会糊在风道里，烘干从 2 小时拖到 4 小时还带异味。",
           verdict: "debunked",
           confidence: "high",
-          keyNuance: "无独立物理滤网的「水冲自洁」治标不治本，养宠家庭翻车最快。",
+          keyNuance: "无独立物理滤网的水冲自洁治标不治本，养宠家庭翻车最快。",
           evidenceIds: ["Z2"],
           conditionOverrides: [
             {
               axisId: "pet_bedding",
               whenOptionId: "low_demand",
               newVerdict: "conditional",
-              overrideNote:
-                "若每年仅梅雨季使用十余次且不养宠，风道积絮暴露周期会延后至 2–3 年以上。",
+              overrideNote: "一年只用十来次且不养宠，积絮问题会延后到两三年后才明显。",
               triggerEvidenceId: "Z2",
             },
           ],
@@ -599,20 +634,19 @@ export const PRESET_ENTRIES: PresetEntry[] = [
           id: "c3",
           claimText: "完全没必要买占地的分体洗烘套装",
           sourceSpan: "完全没必要买分体洗烘套装",
-          globalStance: "主打省空间与睡前丢进去、早起拿出来的「免中途转筒」体验。",
+          globalStance: "主打省空间和睡前丢进去、早起拿出来的免转筒体验。",
           zhihuReality:
-            "知乎高频用户指出：只要放得下分体套装，周末连洗两筒床品时分体可「上烘下洗并行」效率翻倍，且独立热泵筒径更大、烘干蓬松度与控温明显更好；仅在物理空间放不下两台时一体机才是正解。",
+            "周末连洗两筒时分体可上烘下洗并行，效率翻倍且独立热泵更蓬松护衣；只有实在放不下两台时一体机才是最优解。",
           verdict: "conditional",
           confidence: "high",
-          keyNuance: "是否选一体机几乎只由一个硬约束决定：你家物理空间到底能不能放两台。",
+          keyNuance: "核心只看一件事：你家物理空间到底能不能放两台。",
           evidenceIds: ["Z1", "Z2"],
           conditionOverrides: [
             {
               axisId: "space",
               whenOptionId: "strict_single",
               newVerdict: "supported",
-              overrideNote:
-                "物理空间只能放一台时，带独立滤网的热泵洗烘一体机是现实约束下的最优解。",
+              overrideNote: "空间只能放一台时，选带独立滤网的热泵洗烘一体机是最优解。",
               triggerEvidenceId: "Z1",
             },
           ],

@@ -18,7 +18,6 @@ export interface EvidenceItem {
   authorityLevel?: string;
   editDate?: string;
   excerpt: string;
-  /** True when excerpt is directly sliced from authentic API ContentText without LLM fabrication */
   verbatimVerified?: boolean;
   rawCharCount?: number;
   commentCounterpoint?: string;
@@ -38,7 +37,6 @@ export interface ConditionOverride {
 export interface ClaimAudit {
   id: string;
   claimText: string;
-  /** Optional exact clause inside inputRaw for inline specimen highlighting */
   sourceSpan?: string;
   globalStance: string;
   zhihuReality: string;
@@ -103,13 +101,26 @@ export interface QuotaItem {
   remainingQuota: number;
 }
 
+export interface ZhihuMockAnswer {
+  questionTitle: string;
+  questionStats: string;
+  authorName: string;
+  authorBio: string;
+  voteCount: string;
+  commentCount: number;
+  publishDate: string;
+  paragraphs: string[];
+}
+
 export interface PresetEntry {
   id: string;
   tag: string;
   categoryCode: string;
   title: string;
+  shortQuestion: string;
   inputPrompt: string;
   summary: string;
+  zhihuAnswer: ZhihuMockAnswer;
   report: VerifyReport;
 }
 
