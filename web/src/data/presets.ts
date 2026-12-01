@@ -5,19 +5,19 @@ export const PRESET_ENTRIES: PresetEntry[] = [
     id: "preset-sglang-vllm",
     categoryCode: "01 / AI INFRA",
     tag: "AI 工程选型",
-    title: "SGLang vs vLLM 生产部署宣称验真",
+    title: "SGLang vs vLLM 生产部署实测核对",
     inputPrompt:
       "网上都在说：SGLang 靠 RadixAttention 在所有推理场景下吞吐量都碾压 vLLM 3-5 倍，而且零配置就能稳定跑生产环境，新项目直接无脑上 SGLang 取代 vLLM 就对了。",
-    summary: "对照知乎单卡 A100 90 组实测与多机落地复盘，逐句给「全面碾压」宣称打孔。",
+    summary: "拿知乎单卡 A100 压测和多机部署复盘，逐条核对网上关于 SGLang 全面碾压 vLLM 的说法。",
     report: {
       id: "preset_sglang_vllm_v1",
       mode: "preset",
       inputRaw:
         "网上都在说：SGLang 靠 RadixAttention 在所有推理场景下吞吐量都碾压 vLLM 3-5 倍，而且零配置就能稳定跑生产环境，新项目直接无脑上 SGLang 取代 vLLM 就对了。",
-      topicTitle: "SGLang vs vLLM 生产部署宣称验真",
+      topicTitle: "SGLang vs vLLM 生产部署实测核对",
       generatedAt: "2026-12-01T07:00:00.000Z",
       executiveVerdict:
-        "SGLang 在多轮对话 / Agent 强前缀复用场景确有显著吞吐优势，但「所有场景碾压 3–5 倍」与「零配置无脑替换」在知乎一线实测中均不成立；随机短请求或重度依赖成熟多卡排错生态时，vLLM 反而更稳。",
+        "在多轮对话或 Agent 这种大量复用长前缀的场景里，SGLang 吞吐优势很明显；但「所有场景快 3–5 倍」和「零配置直接上生产」都不符合一线实测。随机短请求多、或小团队更看重排错资料和稳定性时，vLLM 反而更省心。",
       funnel: {
         totalScanned: 24,
         zhihuRawCount: 14,
@@ -26,10 +26,10 @@ export const PRESET_ENTRIES: PresetEntry[] = [
         retainedEvidence: 7,
         hiddenGemsFound: 2,
         filterReasons: [
-          { label: "跨源重复去重", count: 6 },
-          { label: "转载搬运 / 无实测数据", count: 7 },
-          { label: "疑似引流 / 培训软广", count: 2 },
-          { label: "低相关性尾部折裁", count: 2 },
+          { label: "重复内容", count: 6 },
+          { label: "无实测搬运", count: 7 },
+          { label: "疑似推广", count: 2 },
+          { label: "相关性较弱", count: 2 },
         ],
       },
       flipAxes: [
@@ -181,7 +181,7 @@ export const PRESET_ENTRIES: PresetEntry[] = [
           verbatimVerified: true,
           rawCharCount: 1640,
           isHiddenGem: true,
-          hiddenGemReason: "仅 3 赞但包含 90 组 A100 完整对照压测数据，典型的被排序淹没硬核实测",
+          hiddenGemReason: "只有 3 赞，但跑了 90 组 A100 对照实验，数据和条件写得很全",
         },
         Z2: {
           id: "Z2",
@@ -199,7 +199,7 @@ export const PRESET_ENTRIES: PresetEntry[] = [
           verbatimVerified: true,
           rawCharCount: 1280,
           isHiddenGem: true,
-          hiddenGemReason: "低赞高权威实操复盘，直接点破基准测试与真实业务流量的温差",
+          hiddenGemReason: "赞数不高但基于真实业务流量复盘，点出了公开跑分和线上场景的差距",
         },
         Z3: {
           id: "Z3",
@@ -284,19 +284,19 @@ export const PRESET_ENTRIES: PresetEntry[] = [
     id: "preset-gba-commute",
     categoryCode: "02 / BAY AREA",
     tag: "湾区职场决策",
-    title: "港深双城通勤「香港高薪 + 深圳低成本住」验真",
+    title: "港深双城通勤：省钱还是耗精力？",
     inputPrompt:
       "社交平台都在推港深双城通勤：在香港拿高薪低税，住深圳福田/南山享受大房子和低物价，每天过关只要半小时，而且长期坚持毫无压力，性价比直接拉满。",
-    summary: "用知乎一线跨境打工人的门到门耗时账单，核验网红滤镜下的双城通勤神话。",
+    summary: "对照知乎跨境打工人的门到门耗时记录，核对双城通勤的真实成本。",
     report: {
       id: "preset_gba_commute_v1",
       mode: "preset",
       inputRaw:
         "社交平台都在推港深双城通勤：在香港拿高薪低税，住深圳福田/南山享受大房子和低物价，每天过关只要半小时，而且长期坚持毫无压力，性价比直接拉满。",
-      topicTitle: "港深双城通勤真实性价比与耗时验真",
+      topicTitle: "港深双城通勤：省钱还是耗精力？",
       generatedAt: "2026-12-01T07:00:00.000Z",
       executiveVerdict:
-        "房租与餐饮差价确实真实存在，但「每天过关只要半小时」严重低估了门到门通勤与早晚高峰折损；仅当公司位于新界 / 九龙东铁沿线且作息弹性时性价比才真正成立，港岛加班岗极易在半年内被精力透支劝退。",
+        "房租和餐饮差价是真的，但「每天过关只要半小时」漏算了排队、安检和换乘。只有在科学园、沙田等东铁沿线上班且作息弹性时才划算，港岛加班岗很容易半年内因为精力耗干搬回香港。",
       funnel: {
         totalScanned: 19,
         zhihuRawCount: 12,
@@ -305,9 +305,9 @@ export const PRESET_ENTRIES: PresetEntry[] = [
         retainedEvidence: 6,
         hiddenGemsFound: 1,
         filterReasons: [
-          { label: "房产中介引流软文剔除", count: 5 },
-          { label: "跨源重复去重", count: 4 },
-          { label: "缺乏具体路线时间明细", count: 4 },
+          { label: "疑似房产中介推广", count: 5 },
+          { label: "重复内容", count: 4 },
+          { label: "缺少具体时间数据", count: 4 },
         ],
       },
       flipAxes: [
@@ -489,19 +489,19 @@ export const PRESET_ENTRIES: PresetEntry[] = [
     id: "preset-washer-dryer",
     categoryCode: "03 / CONSUMER",
     tag: "高客单消费避坑",
-    title: "「15kg 洗烘一体机取代独立烘干机」卖点验真",
+    title: "15kg 洗烘一体机能替代独立烘干机吗？",
     inputPrompt:
       "电商页面宣传：新款 15kg 旗舰洗烘一体机一步到位，全家床品四件套一次洗烘即穿，自带水冲自洁终身免清理毛絮，完全没必要买分体洗烘套装。",
-    summary: "把电商详情页大字卖点送进知乎拆机师傅与多年长测样本中逐条证伪。",
+    summary: "拿知乎拆机师傅和多年用户的长测记录，逐条核对洗烘一体机的宣传卖点。",
     report: {
       id: "preset_washer_dryer_v1",
       mode: "preset",
       inputRaw:
         "电商页面宣传：新款 15kg 旗舰洗烘一体机一步到位，全家床品四件套一次洗烘即穿，自带水冲自洁终身免清理毛絮，完全没必要买分体洗烘套装。",
-      topicTitle: "15kg 旗舰洗烘一体机卖点验真",
+      topicTitle: "15kg 洗烘一体机能替代独立烘干机吗？",
       generatedAt: "2026-12-01T07:00:00.000Z",
       executiveVerdict:
-        "「省空间」是唯一硬核优势；知乎拆机与多年长测普遍证伪「15kg 一次洗烘」与「终身免清毛絮」——烘干额定上限远低于洗涤标称，且无独立多级绒毛滤网的一体机在 1 年后风道积絮会显著拉长烘干耗时。",
+        "省空间是它最实在的优点，但「15kg 一次洗烘」和「终身免清毛絮」在知乎拆机与长测里翻车最多。一体机的实际烘干上限远低于洗涤标称，而且没有独立滤网的机型用满一年后，风道积毛会让烘干越来越慢。",
       funnel: {
         totalScanned: 22,
         zhihuRawCount: 15,
@@ -510,9 +510,9 @@ export const PRESET_ENTRIES: PresetEntry[] = [
         retainedEvidence: 6,
         hiddenGemsFound: 1,
         filterReasons: [
-          { label: "带货种草 / 返佣卡片剔除", count: 7 },
-          { label: "跨源重复去重", count: 5 },
-          { label: "仅复述详情页参数", count: 4 },
+          { label: "疑似带货推广", count: 7 },
+          { label: "重复内容", count: 5 },
+          { label: "复述宣传参数", count: 4 },
         ],
       },
       flipAxes: [
@@ -651,7 +651,7 @@ export const PRESET_ENTRIES: PresetEntry[] = [
           verbatimVerified: true,
           rawCharCount: 920,
           isHiddenGem: true,
-          hiddenGemReason: "一线拆机师傅低赞实拍复盘，直击「自清洁免维护」营销话术死穴",
+          hiddenGemReason: "维修师傅用实拍拆机记录说明风道积絮问题，直接回应了免清理毛絮的宣传",
         },
         G1: {
           id: "G1",

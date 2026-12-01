@@ -32,7 +32,6 @@ function buildSegments(
     const idx = inputRaw.indexOf(span);
     if (idx === -1) return;
     const end = idx + span.length;
-    // Skip overlapping spans to keep clean editorial markup
     const overlaps = matches.some((m) => !(end <= m.start || idx >= m.end));
     if (!overlaps) {
       matches.push({ start: idx, end, claimIdx, evaluated });
@@ -76,17 +75,15 @@ export function AnnotatedSpecimen({
     <div className="border border-[#DAD6CB] bg-[#FDFCF9] p-4 sm:p-5">
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#EAE7DE] pb-2">
         <div className="flex items-center gap-2">
-          <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7B8291]">
-            SPECIMEN UNDER REVIEW · 原文同行评审标本
-          </span>
+          <span className="text-xs font-bold text-[#111318]">原文核对</span>
           {matchedCount > 0 && (
-            <span className="font-mono-tech border border-[#0052D9]/25 bg-[#EDF3FE] px-1.5 py-0.5 text-[10px] font-semibold text-[#0052D9]">
-              已标红定位 {matchedCount} 处宣称
+            <span className="border border-[#0052D9]/25 bg-[#EDF3FE] px-1.5 py-0.5 text-[11px] font-medium text-[#0052D9]">
+              已标出 {matchedCount} 处关键说法
             </span>
           )}
         </div>
         <span className="text-[11px] text-[#7B8291]">
-          点击高亮句段可联动定位对应审稿结论；切换下方条件时标注色实时翻转
+          点高亮文字可跳到对应解析，切换下方条件时标注色会跟着变
         </span>
       </div>
 
@@ -102,21 +99,20 @@ export function AnnotatedSpecimen({
               key={i}
               type="button"
               onClick={() => onSelectClaim(seg.evaluated!.claim.id)}
-              title={`点击查看 C${seg.claimIdx + 1} 审稿结论：${meta.label}`}
+              title={`点击查看第 ${seg.claimIdx + 1} 条解析：${meta.label}`}
               className={`mx-0.5 inline cursor-pointer rounded-[2px] px-1 py-0.5 text-left underline decoration-2 underline-offset-4 transition-colors duration-200 ${meta.highlightClass} ${meta.underlineClass} ${
                 isActive ? "font-semibold" : ""
               }`}
             >
               <span>{seg.text}</span>
               <sup className="font-mono-tech ml-1 inline-block rounded-[2px] bg-[#111318] px-1 py-0.5 text-[9.5px] font-bold leading-none text-white">
-                C{seg.claimIdx + 1}
+                #{seg.claimIdx + 1}
               </sup>
             </button>
           );
         })}
       </p>
 
-      {/* Quick Claim Index Legend when input was short / didn't have exact substring spans */}
       <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#EAE7DE] pt-2.5">
         {evaluatedClaims.map((ev, idx) => {
           const meta = VERDICT_META[ev.effectiveVerdict];
@@ -136,7 +132,7 @@ export function AnnotatedSpecimen({
                 className="h-1.5 w-1.5 rounded-full"
                 style={{ backgroundColor: isActive ? "#FFFFFF" : meta.hex }}
               />
-              <span className="font-mono-tech font-semibold">C{idx + 1}</span>
+              <span className="font-mono-tech font-semibold">#{idx + 1}</span>
               <span>{meta.label}</span>
               {ev.flipped && (
                 <span className="font-mono-tech text-[10px] opacity-80">⇄</span>

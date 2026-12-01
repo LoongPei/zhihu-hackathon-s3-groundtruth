@@ -15,7 +15,6 @@ interface CalibrationInstrumentProps {
   flippedCount: number;
 }
 
-// Deterministic noise scatter coordinates on the left side of the optical lens
 const NOISE_DOTS = [
   { x: 18, y: 126, r: 2.1, o: 0.35 },
   { x: 29, y: 112, r: 1.6, o: 0.28 },
@@ -40,14 +39,13 @@ const LENS_X = 176;
 const NODE_X = 278;
 const Y_TOP = 30;
 const Y_BOTTOM = 230;
-const Y_MID = (Y_TOP + Y_BOTTOM) / 2; // 130
+const Y_MID = (Y_TOP + Y_BOTTOM) / 2;
 
 function scoreToY(score: number): number {
   const clamped = Math.max(-1, Math.min(1, score));
   return Y_MID - clamped * (Y_MID - Y_TOP);
 }
 
-/** Prevent overlapping claim nodes vertically when two claims share the same verdict score */
 function layoutNodes(evaluatedClaims: EvaluatedClaim[]) {
   const raw = evaluatedClaims.map((ev, idx) => ({
     ev,
@@ -63,7 +61,6 @@ function layoutNodes(evaluatedClaims: EvaluatedClaim[]) {
       raw[i].y = raw[i - 1].y + minGap;
     }
   }
-  // Keep within SVG bounds
   for (let i = raw.length - 1; i >= 0; i--) {
     if (raw[i].y > Y_BOTTOM + 6) {
       raw[i].y = Y_BOTTOM + 6;
@@ -107,11 +104,11 @@ export function CalibrationInstrument({
 
   return (
     <div className="flex h-full flex-col justify-between border border-[#DAD6CB] bg-[#FDFCF9]">
-      {/* Instrument Top Telemetry */}
+      {/* Instrument Top Readout */}
       <div className="flex items-start justify-between border-b border-[#DAD6CB] px-4 py-3">
         <div>
-          <div className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7B8291]">
-            CALIBRATION INDEX · 信号校准系数
+          <div className="text-[11px] font-semibold text-[#7B8291]">
+            综合匹配度
           </div>
           <div className="mt-1 flex items-baseline gap-2.5">
             <span
@@ -121,33 +118,30 @@ export function CalibrationInstrument({
               {formatAxisScore(avgScore)}
             </span>
             <span className="font-mono-tech text-[11px] text-[#7B8291]">
-              / RANGE [-1.00, +1.00]
+              -1.00 不符 / +1.00 成立
             </span>
           </div>
         </div>
         <div className="text-right">
-          <div className="font-mono-tech text-[10px] tracking-[0.1em] text-[#7B8291]">
-            DELTA
-          </div>
+          <div className="text-[11px] text-[#7B8291]">条件变化</div>
           <div
-            className={`mt-1 font-mono-tech text-xs font-semibold ${
+            className={`mt-1 text-xs font-semibold ${
               flippedCount > 0 ? "text-[#0052D9]" : "text-[#4A5160]"
             }`}
           >
-            {flippedCount > 0 ? `${flippedCount} 项条件反转` : "基准态"}
+            {flippedCount > 0 ? `${flippedCount} 条已反转` : "默认条件"}
           </div>
         </div>
       </div>
 
-      {/* Live SVG Optical Calibration Diagram (Cover-V2 DNA) */}
+      {/* Live SVG Calibration Scale */}
       <div className="relative px-2 py-2">
         <svg
           viewBox="0 0 364 256"
           className="h-auto w-full select-none"
           role="img"
-          aria-label="GroundTruth 光学信号校准标尺"
+          aria-label="实测匹配度标尺"
         >
-          {/* Subtle horizontal guide lines */}
           {ticks.map((t) => {
             const y = scoreToY(t.val);
             return (
@@ -181,7 +175,6 @@ export function CalibrationInstrument({
             );
           })}
 
-          {/* Vertical Cobalt Calibration Axis */}
           <line
             x1={AXIS_X}
             y1={Y_TOP - 12}
@@ -195,7 +188,6 @@ export function CalibrationInstrument({
             fill="#0052D9"
           />
 
-          {/* Left Noise Cloud */}
           {NOISE_DOTS.map((d, i) => (
             <circle
               key={i}
@@ -212,7 +204,7 @@ export function CalibrationInstrument({
             textAnchor="middle"
             className="font-mono-tech fill-[#7B8291] text-[8.5px]"
           >
-            原始召回 {funnel.totalScanned}
+            检索 {funnel.totalScanned} 条
           </text>
           <text
             x={50}
@@ -220,10 +212,9 @@ export function CalibrationInstrument({
             textAnchor="middle"
             className="font-mono-tech fill-[#7B8291] text-[8.5px]"
           >
-            滤噪 -{funnel.filteredNoise}
+            过滤 {funnel.filteredNoise} 条
           </text>
 
-          {/* Convergence Cone into Optical Lens */}
           <line
             x1={AXIS_X}
             y1={Y_MID}
@@ -241,18 +232,15 @@ export function CalibrationInstrument({
             strokeWidth="0.8"
           />
 
-          {/* Center Optical Calibration Reticle Lens */}
           <g transform={`translate(${LENS_X}, ${Y_MID})`}>
             <line x1="0" y1="-44" x2="0" y2="44" stroke="#0052D9" strokeWidth="0.7" opacity="0.55" />
             <line x1="-28" y1="0" x2="28" y2="0" stroke="#0052D9" strokeWidth="0.7" opacity="0.55" />
             <circle r="24" fill="#FDFCF9" fillOpacity="0.7" stroke="#0052D9" strokeWidth="1" opacity="0.8" />
             <circle r="14" fill="none" stroke="#111318" strokeWidth="0.85" opacity="0.6" />
             <circle r="5" fill="none" stroke="#0052D9" strokeWidth="1" />
-            {/* Corner micro crosshairs */}
             <path d="M-21 -30 h6 M-18 -33 v6 M15 -30 h6 M18 -33 v6 M-21 30 h6 M-18 27 v6 M15 30 h6 M18 27 v6" stroke="#7B8291" strokeWidth="0.8" />
           </g>
 
-          {/* Animated Rays & Live Claim Signal Nodes */}
           {positioned.map(({ ev, idx, y }) => {
             const meta = VERDICT_META[ev.effectiveVerdict];
             const isActive = activeClaimId === ev.claim.id;
@@ -262,7 +250,6 @@ export function CalibrationInstrument({
                 onClick={() => onSelectClaim(ev.claim.id)}
                 className="cursor-pointer"
               >
-                {/* Ray from lens to node */}
                 <line
                   x1={LENS_X + 18}
                   y1={Y_MID}
@@ -273,7 +260,6 @@ export function CalibrationInstrument({
                   strokeOpacity={isActive ? "0.95" : "0.62"}
                   className="calibration-ray"
                 />
-                {/* Active outer ring */}
                 {isActive && (
                   <circle
                     cx={NODE_X}
@@ -286,7 +272,6 @@ export function CalibrationInstrument({
                     className="calibration-node"
                   />
                 )}
-                {/* Signal Node */}
                 <circle
                   cx={NODE_X}
                   cy={y}
@@ -296,14 +281,13 @@ export function CalibrationInstrument({
                   strokeWidth="1.6"
                   className="calibration-node"
                 />
-                {/* Label: C1 · 状态 */}
                 <text
                   x={NODE_X + 12}
                   y={y - 1.5}
                   className="font-mono-tech text-[10px] font-bold"
                   fill={isActive ? "#111318" : meta.hex}
                 >
-                  C{idx + 1} · {meta.short}
+                  #{idx + 1} {meta.short}
                 </text>
                 <text
                   x={NODE_X + 12}
@@ -319,29 +303,23 @@ export function CalibrationInstrument({
         </svg>
       </div>
 
-      {/* Bottom Three Pillars (directly mirroring cover-v2 right-side labels) */}
+      {/* Bottom Summary Strip */}
       <div className="grid grid-cols-3 divide-x divide-[#DAD6CB] border-t border-[#DAD6CB] bg-[#F6F5F0]/70 text-center">
         <div className="px-2 py-2.5">
-          <div className="font-mono-tech text-[10px] font-semibold text-[#0052D9]">
-            信号对齐
-          </div>
-          <div className="mt-0.5 font-mono-tech text-[11px] font-semibold text-[#111318]">
-            {funnel.retainedEvidence} 条实证
+          <div className="text-[10.5px] font-medium text-[#7B8291]">有效来源</div>
+          <div className="font-mono-tech mt-0.5 text-xs font-bold text-[#0052D9]">
+            {funnel.retainedEvidence} 条
           </div>
         </div>
         <div className="px-2 py-2.5">
-          <div className="font-mono-tech text-[10px] font-semibold text-[#111318]">
-            可追溯
-          </div>
-          <div className="mt-0.5 font-mono-tech text-[11px] font-semibold text-[#111318]">
-            {funnel.hiddenGemsFound} 条遗珠
+          <div className="text-[10.5px] font-medium text-[#7B8291]">低赞好答</div>
+          <div className="font-mono-tech mt-0.5 text-xs font-bold text-[#111318]">
+            {funnel.hiddenGemsFound} 条
           </div>
         </div>
         <div className="px-2 py-2.5">
-          <div className="font-mono-tech text-[10px] font-semibold text-[#0D7A5F]">
-            可验证
-          </div>
-          <div className="mt-0.5 font-mono-tech text-[11px] font-semibold text-[#111318]">
+          <div className="text-[10.5px] font-medium text-[#7B8291]">引用核验</div>
+          <div className="font-mono-tech mt-0.5 text-xs font-bold text-[#0D7A5F]">
             100% 原文
           </div>
         </div>

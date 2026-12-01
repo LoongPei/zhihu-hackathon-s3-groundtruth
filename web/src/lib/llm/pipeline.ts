@@ -138,9 +138,10 @@ function buildFallbackPlan(inputRaw: string): Stage1Plan {
 }
 
 async function runStage1Plan(inputRaw: string): Promise<Stage1Plan> {
-  const systemPrompt = `你是「知尺 ZhiVerify」现实世界同行评审引擎的规划器。
-你的职责是将用户输入的任意决策问题、产品宣传文案、技术选型诉求或热榜话题，拆解为可证伪的核心主张（Claims）、决定结论反转的关键个人条件（FlipAxes）和双源搜索词。
-严格只输出一个合法 JSON 对象，不要包含任何 Markdown 代码块或多余文字。`;
+  const systemPrompt = `你是「真尺 · GroundTruth」的核对规划器。
+把用户输入的宣传文案、产品卖点、技术评测或问题，拆成 3-4 条具体待核对的说法、决定结论变化的用户条件和搜索词。
+用词平实克制，像真人工程师写的笔记，不要堆砌营销词或空洞套话。
+只输出一个合法 JSON 对象，不要包含 Markdown 代码块或多余文字。`;
 
   const userPrompt = `请分析以下用户输入，输出 JSON：
 用户输入：
@@ -337,7 +338,7 @@ function curateRawItems(
       commentCounterpoint: comments[0]?.slice(0, 180),
       isHiddenGem: false,
       hiddenGemReason: isHiddenGemCandidate
-        ? `仅 ${votes ?? 0} 赞但正文达 ${text.length} 字且含具体实测数据/细节，属于易被排序淹没的一手长尾好答`
+        ? `只有 ${votes ?? 0} 赞，但正文有 ${text.length} 字且带具体数据，容易被高赞排序埋在后面`
         : undefined,
       isFollowedAuthor: followeeNames.size > 0 && followeeNames.has(authorName),
     };
@@ -427,12 +428,12 @@ function curateRawItems(
   const hiddenGemsFound = selectedZhihu.filter((e) => e.isHiddenGem).length;
 
   const filterReasons: Array<{ label: string; count: number }> = [];
-  if (filteredDuplicate > 0) filterReasons.push({ label: "跨源重复去重", count: filteredDuplicate });
-  if (filteredAd > 0) filterReasons.push({ label: "疑似引流/软广剔除", count: filteredAd });
-  if (filteredShort > 0) filterReasons.push({ label: "信息密度过低/短水贴", count: filteredShort });
-  if (filteredStale > 0) filterReasons.push({ label: "两年以上陈旧样本标黄", count: filteredStale });
+  if (filteredDuplicate > 0) filterReasons.push({ label: "重复内容", count: filteredDuplicate });
+  if (filteredAd > 0) filterReasons.push({ label: "疑似推广", count: filteredAd });
+  if (filteredShort > 0) filterReasons.push({ label: "内容过短", count: filteredShort });
+  if (filteredStale > 0) filterReasons.push({ label: "两年以上旧帖", count: filteredStale });
   const tailPruned = Math.max(0, filteredNoise - filteredDuplicate - filteredAd - filteredShort);
-  if (tailPruned > 0) filterReasons.push({ label: "低相关性尾部折裁", count: tailPruned });
+  if (tailPruned > 0) filterReasons.push({ label: "相关性较弱", count: tailPruned });
 
   return {
     evidences,
@@ -516,13 +517,14 @@ async function runStage3Audit(
     return buildFallbackAudit(plan, pool);
   }
 
-  const systemPrompt = `你是「知尺 ZhiVerify」现实世界同行评审官。
-核心任务：用真实的知乎一线实测证据，对每一条「纸面宣称（Claim）」做严苛的同行评审，并给用户配置可实时切换的「结论反转规则（conditionOverrides）」。
-铁律：
-1. 只能引用下面给出的证据 ID（如 "Z1"、"G2"），严禁编造任何未提供的证据或事实。
-2. 如果检索证据不足以判断某条主张，必须诚实标注 verdict 为 "insufficient"。
-3. verdict 只能取以下 5 个值之一："supported"（实测成立）、"conditional"（有隐藏前提）、"debunked"（口径翻车）、"outdated"（信息已过时）、"insufficient"（证据不足）。
-4. 严格只输出一个合法 JSON 对象，不要输出任何 Markdown 围栏或解释文字。`;
+  const systemPrompt = `你是「真尺 · GroundTruth」的实测核对员。
+用下面提供的真实知乎一线回答和站外资料，逐条核对每条说法是否成立，并写清在不同用户条件下结论会怎么变化。
+要求：
+1. 只能引用给定的来源 ID（如 "Z1"、"G2"），不要编造任何未给出的事实或数字。
+2. 证据不够就如实标为 "insufficient"。
+3. verdict 只能取："supported"（实测成立）、"conditional"（有前提条件）、"debunked"（与实测不符）、"outdated"（信息过时）、"insufficient"（样本不足）。
+4. 语言像真人写实测总结一样直接、具体，少用破折号和“不仅…而且…”这类腔调。
+5. 只输出一个合法 JSON 对象，不要加 Markdown 代码块。`;
 
   const userPrompt = `【用户原始输入】
 ${inputRaw.slice(0, 600)}
@@ -632,8 +634,8 @@ export async function runVerifyPipeline(
   emit({
     type: "stage",
     stage: 1,
-    message: "正在拆解可证伪主张与决定反转的关键条件…",
-    detail: "使用知乎直答接口提取待核验 Claims 与检索策略",
+    message: "正在拆解里面的关键说法…",
+    detail: "提取待核对的要点，以及会影响结论的个人条件",
   });
 
   const plan = await runStage1Plan(normalizedInput);
@@ -649,8 +651,8 @@ export async function runVerifyPipeline(
   emit({
     type: "stage",
     stage: 2,
-    message: "双源并发取证中：抓取全网主流口径 × 知乎一线实测…",
-    detail: `知乎扩词 ${plan.zhihuQueries.length} 路 + 全网检索 ${plan.globalQueries.length} 路`,
+    message: "正在检索全网资料与知乎实测…",
+    detail: `知乎 ${plan.zhihuQueries.length} 组关键词，全网 ${plan.globalQueries.length} 组关键词`,
   });
 
   const questionUrl = extractZhihuQuestionUrl(normalizedInput);
@@ -697,8 +699,8 @@ export async function runVerifyPipeline(
   emit({
     type: "stage",
     stage: 3,
-    message: "同行评审官正在逐条对账、打捞沧海遗珠并生成反转规则…",
-    detail: `已过滤 ${pool.funnel.filteredNoise} 条重复/低密度噪音，精审 ${pool.funnel.retainedEvidence} 条有效证据`,
+    message: "正在对照来源整理结论…",
+    detail: `过滤 ${pool.funnel.filteredNoise} 条重复或低质内容，核对 ${pool.funnel.retainedEvidence} 条有效来源`,
   });
 
   const audit = await runStage3Audit(normalizedInput, plan, pool);

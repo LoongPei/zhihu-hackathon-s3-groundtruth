@@ -9,8 +9,8 @@ export const BRAND = {
   cnName: "真尺",
   enName: "GroundTruth",
   fullTitle: "真尺 · GroundTruth",
-  tagline: "全网负责宣称，知乎负责证伪",
-  subtitle: "现实世界同行评审仪 · 知乎黑客松 S3 湾区共创季",
+  tagline: "全网看宣传，知乎看实测",
+  subtitle: "用知乎一线实测核对网上说法 · 知乎黑客松 S3",
 };
 
 export const VERDICT_META: Record<
@@ -19,7 +19,7 @@ export const VERDICT_META: Record<
     label: string;
     enCode: string;
     short: string;
-    /** Scientific alignment axis from -1.0 (debunked) to +1.0 (supported) */
+    /** Alignment score from -1.0 (refuted) to +1.0 (verified) */
     axisValue: number;
     hex: string;
     bgHex: string;
@@ -29,9 +29,9 @@ export const VERDICT_META: Record<
   }
 > = {
   supported: {
-    label: "实测对齐",
-    enCode: "ALIGNED",
-    short: "对齐",
+    label: "实测成立",
+    enCode: "VERIFIED",
+    short: "成立",
     axisValue: 0.82,
     hex: "#0D7A5F",
     bgHex: "#EAF6F1",
@@ -40,9 +40,9 @@ export const VERDICT_META: Record<
     underlineClass: "decoration-[#0D7A5F]",
   },
   conditional: {
-    label: "有隐藏前提",
+    label: "有前提条件",
     enCode: "CONDITIONAL",
-    short: "有前提",
+    short: "看条件",
     axisValue: 0.08,
     hex: "#B45309",
     bgHex: "#FDF4E6",
@@ -51,9 +51,9 @@ export const VERDICT_META: Record<
     underlineClass: "decoration-[#B45309]",
   },
   debunked: {
-    label: "口径翻车",
-    enCode: "REFUTED",
-    short: "翻车",
+    label: "与实测不符",
+    enCode: "DISPUTED",
+    short: "不符",
     axisValue: -0.82,
     hex: "#CC2E28",
     bgHex: "#FDEEEC",
@@ -62,7 +62,7 @@ export const VERDICT_META: Record<
     underlineClass: "decoration-[#CC2E28]",
   },
   outdated: {
-    label: "信息已过时",
+    label: "信息过时",
     enCode: "OUTDATED",
     short: "过时",
     axisValue: -0.45,
@@ -73,9 +73,9 @@ export const VERDICT_META: Record<
     underlineClass: "decoration-[#525C6D]",
   },
   insufficient: {
-    label: "待社区实测",
-    enCode: "UNVERIFIED",
-    short: "待实测",
+    label: "样本不足",
+    enCode: "INSUFFICIENT",
+    short: "样本不足",
     axisValue: 0.0,
     hex: "#0052D9",
     bgHex: "#EDF3FE",
@@ -170,12 +170,12 @@ export function buildZhihuReviewMarkdown(
       ? evaluated.reduce((s, x) => s + x.axisScore, 0) / evaluated.length
       : 0;
 
-  lines.push(`# 【${BRAND.fullTitle} 实证复盘】${report.topicTitle}`);
+  lines.push(`# ${report.topicTitle}（真尺核对记录）`);
   lines.push("");
   lines.push(
-    `> **实证校准系数**：\`${formatAxisScore(avgAxis)}\`（标尺范围 \`-1.00\` 口径翻车 ↔ \`+1.00\` 实测对齐）`
+    `> 综合匹配度：\`${formatAxisScore(avgAxis)}\`（-1.00 与实测不符，+1.00 实测成立）`
   );
-  lines.push(`> **总判断**：${report.executiveVerdict}`);
+  lines.push(`> 核心结论：${report.executiveVerdict}`);
   lines.push("");
 
   if (report.flipAxes.length > 0) {
@@ -184,60 +184,61 @@ export function buildZhihuReviewMarkdown(
         const opt = axis.options.find((o) => o.id === selectedOptions[axis.id]);
         return `${axis.label}：${opt?.label || "默认"}`;
       })
-      .join(" ｜ ");
-    lines.push(`**当前个人处境条件**：${condSummary}`);
+      .join(" / ");
+    lines.push(`当前条件：${condSummary}`);
     lines.push("");
   }
 
-  lines.push("## 逐条宣称同行评审（全网宣称 × 知乎一线实测）");
+  lines.push("## 逐条核对");
   lines.push("");
 
-  evaluated.forEach(({ claim, effectiveVerdict, axisScore, flipped, activeOverride }, idx) => {
-    const meta = VERDICT_META[effectiveVerdict];
-    const flipTag = flipped
-      ? `（条件触发反转：${VERDICT_META[claim.verdict].label} → ${meta.label}）`
-      : "";
-    lines.push(`### ${idx + 1}. ${claim.claimText}`);
-    lines.push(
-      `- **审稿结论**：\`${meta.label} (${formatAxisScore(axisScore)})\`${flipTag}`
-    );
-    lines.push(`- **全网主流宣称**：${claim.globalStance}`);
-    lines.push(`- **知乎一线实测**：${claim.zhihuReality}`);
-    lines.push(
-      `- **关键分水岭**：${activeOverride?.overrideNote || claim.keyNuance}`
-    );
-
-    const refs = claim.evidenceIds
-      .map((id) => report.evidences[id])
-      .filter(Boolean);
-    if (refs.length > 0) {
+  evaluated.forEach(
+    ({ claim, effectiveVerdict, axisScore, flipped, activeOverride }, idx) => {
+      const meta = VERDICT_META[effectiveVerdict];
+      const flipTag = flipped
+        ? `（条件变化：${VERDICT_META[claim.verdict].label} -> ${meta.label}）`
+        : "";
+      lines.push(`### ${idx + 1}. ${claim.claimText}`);
       lines.push(
-        `- **原文溯源**：${refs
-          .map(
-            (r) =>
-              `[${r.source === "zhihu" ? "知乎" : "站外"} · ${r.title}](${r.url})`
-          )
-          .join("；")}`
+        `- 核对结果：${meta.label}（${formatAxisScore(axisScore)}）${flipTag}`
       );
+      lines.push(`- 全网常见说法：${claim.globalStance}`);
+      lines.push(`- 知乎一线实测：${claim.zhihuReality}`);
+      lines.push(
+        `- 关键差异：${activeOverride?.overrideNote || claim.keyNuance}`
+      );
+
+      const refs = claim.evidenceIds
+        .map((id) => report.evidences[id])
+        .filter(Boolean);
+      if (refs.length > 0) {
+        lines.push(
+          `- 原文链接：${refs
+            .map(
+              (r) =>
+                `[${r.source === "zhihu" ? "知乎" : "站外"} · ${r.title}](${r.url})`
+            )
+            .join("；")}`
+        );
+      }
+      lines.push("");
     }
-    lines.push("");
-  });
+  );
 
   const gems = Object.values(report.evidences).filter((e) => e.isHiddenGem);
   if (gems.length > 0) {
-    lines.push("## 本次打捞出的知乎「沧海遗珠」高密度实测");
+    lines.push("## 值得一看的低赞好答");
     lines.push("");
     gems.forEach((g) => {
       lines.push(
-        `- **[${g.title}](${g.url})**（@${g.authorName}，赞同 ${g.voteUpCount ?? "-"}）：${g.hiddenGemReason || g.excerpt.slice(0, 80)}`
+        `- [${g.title}](${g.url})（@${g.authorName}，${g.voteUpCount ?? "-"} 赞）：${g.hiddenGemReason || g.excerpt.slice(0, 80)}`
       );
     });
     lines.push("");
   }
 
-  lines.push("---");
   lines.push(
-    `*由「${BRAND.fullTitle}」基于知乎开放平台双源检索生成（扫描 ${report.funnel.totalScanned} 条 → 过滤 ${report.funnel.filteredNoise} 条低密度/重复内容 → 保留 ${report.funnel.retainedEvidence} 条可溯源实证）。*`
+    `整理自「${BRAND.fullTitle}」：共检索 ${report.funnel.totalScanned} 条内容，过滤 ${report.funnel.filteredNoise} 条重复或低质信息，保留 ${report.funnel.retainedEvidence} 条参考来源。`
   );
 
   return lines.join("\n");

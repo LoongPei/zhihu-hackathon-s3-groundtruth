@@ -37,12 +37,12 @@ export function ExportMarkdownModal({
         <div className="ruler-ticks-top w-full opacity-60" />
         <div className="flex items-center justify-between border-b border-[#DAD6CB] px-6 py-4">
           <div>
-            <div className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7B8291]">
-              COMMUNITY CONTRIBUTION · 反哺知乎社区
-            </div>
-            <h3 className="mt-0.5 text-base font-bold text-[#111318]">
-              导出带原文溯源的知乎实证复盘（Markdown）
+            <h3 className="text-base font-bold text-[#111318]">
+              导出 Markdown 笔记
             </h3>
+            <p className="mt-0.5 text-xs text-[#7B8291]">
+              包含全部核对结论和原文链接，可直接存笔记或发回知乎讨论。
+            </p>
           </div>
           <button
             type="button"
@@ -72,11 +72,11 @@ export function ExportMarkdownModal({
           >
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5" /> 已复制 Markdown
+                <Check className="h-3.5 w-3.5" /> 已复制
               </>
             ) : (
               <>
-                <Copy className="h-3.5 w-3.5" /> 一键复制全文
+                <Copy className="h-3.5 w-3.5" /> 复制全文
               </>
             )}
           </button>

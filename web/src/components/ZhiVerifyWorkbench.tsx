@@ -151,7 +151,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
   const runLiveVerify = async (rawText?: string, bypassCache = false) => {
     const queryText = (rawText ?? input).trim();
     if (queryText.length < 2) {
-      setErrorMsg("请输入至少 2 个字的决策问题、宣传文案或知乎问题链接。");
+      setErrorMsg("请先输入一段说法、问题或知乎链接。");
       return;
     }
 
@@ -164,7 +164,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
     setErrorMsg(null);
     setStreamProgress({
       stage: 1,
-      message: "正在拆解待核验主张与反转条件…",
+      message: "正在拆解里面的关键说法…",
     });
 
     try {
@@ -206,14 +206,14 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
             }));
           } else if (payload.type === "plan") {
             setStreamProgress((prev) => ({
-              ...(prev || { stage: 1, message: "已完成主张拆解" }),
+              ...(prev || { stage: 1, message: "已拆出待核对说法" }),
               topicTitle: payload.topicTitle,
               claimsPreview: payload.claimsPreview,
               queries: payload.queries,
             }));
           } else if (payload.type === "evidence_ready") {
             setStreamProgress((prev) => ({
-              ...(prev || { stage: 2, message: "双源证据已就绪" }),
+              ...(prev || { stage: 2, message: "来源已找齐" }),
               evidenceCounts: {
                 zhihu: payload.zhihuCount,
                 global: payload.globalCount,
@@ -235,7 +235,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
       }
     } catch (err) {
       if ((err as Error)?.name !== "AbortError") {
-        setErrorMsg((err as Error)?.message || "实时核验发生网络异常，请重试。");
+        setErrorMsg((err as Error)?.message || "请求中断或网络异常，请重试。");
       }
       setStreamProgress(null);
     } finally {
@@ -282,7 +282,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
       window.location.href = "/api/auth/login";
     } else {
       setAuthTip(
-        "知乎 OAuth App ID / Key 将于 12 月 5 日赛事建项后分配，填入后即可叠加「你关注的答主信任圈加权」。当前免登录即可完整实时核验。"
+        "知乎 OAuth 凭证将在 12 月 5 日赛事建项后开放配置，接入后会自动标出你关注的答主。现在不用登录也能直接核验。"
       );
       setTimeout(() => setAuthTip(null), 6000);
     }
@@ -304,10 +304,9 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
 
   return (
     <div className="min-h-screen pb-24">
-      {/* Top Archival Ruler Tick Border (Cover-V2 DNA) */}
       <div className="ruler-ticks-top w-full border-b border-[#DAD6CB]/70 bg-[#FDFCF9]" />
 
-      {/* Minimalist Editorial Instrument Header */}
+      {/* Header */}
       <header className="sticky top-0 z-30 border-b border-[#DAD6CB] bg-[#F6F5F0]/92 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
@@ -320,7 +319,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                 {BRAND.enName}
               </span>
               <span className="hidden h-3.5 w-px bg-[#DAD6CB] sm:inline-block" />
-              <span className="font-mono-tech hidden text-[11px] text-[#7B8291] sm:inline">
+              <span className="hidden text-xs text-[#7B8291] sm:inline">
                 知乎黑客松 S3 · 湾区共创季
               </span>
             </div>
@@ -333,15 +332,15 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                   quotaState?.live ? "bg-[#0D7A5F]" : "bg-[#B45309]"
                 }`}
               />
-              <span>{quotaState?.live ? "LIVE API" : "DEMO MODE"}</span>
+              <span>{quotaState?.live ? "已接通接口" : "演示模式"}</span>
               {zhihuQuota && (
                 <span className="hidden border-l border-[#DAD6CB] pl-2 text-[#7B8291] md:inline">
-                  搜知乎 {zhihuQuota.remainingQuota}
+                  搜索余 {zhihuQuota.remainingQuota}
                 </span>
               )}
               {zhidaQuota && (
                 <span className="hidden border-l border-[#DAD6CB] pl-2 text-[#7B8291] md:inline">
-                  直答 {zhidaQuota.remainingQuota}
+                  直答余 {zhidaQuota.remainingQuota}
                 </span>
               )}
             </div>
@@ -356,7 +355,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                   type="button"
                   onClick={handleLogout}
                   className="text-white/70 hover:text-white"
-                  title="退出知乎登录"
+                  title="退出登录"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                 </button>
@@ -368,9 +367,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                 className="inline-flex items-center gap-1.5 border border-[#DAD6CB] bg-[#FDFCF9] px-3 py-1 text-[11px] font-semibold text-[#111318] transition hover:border-[#111318]"
               >
                 <LogIn className="h-3.5 w-3.5 text-[#0052D9]" />
-                <span>
-                  {authState?.oauthConfigured ? "知乎 OAuth 登录" : "OAuth 信任圈"}
-                </span>
+                <span>知乎登录</span>
               </button>
             )}
           </div>
@@ -383,35 +380,34 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
       </header>
 
       <main className="mx-auto max-w-[1240px] space-y-6 px-4 pt-6 sm:px-6">
-        {/* BAND 1: Editorial Masthead + Input Console (Left 7) & Live Optical Calibration Instrument (Right 5) */}
+        {/* BAND 1: Headline + Input (Left 7) & Live Scale (Right 5) */}
         <section className="grid items-start gap-5 lg:grid-cols-12">
           <div className="flex flex-col justify-start gap-4 lg:col-span-7">
-            {/* Editorial Headline */}
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="bg-[#0052D9] px-2.5 py-0.5 text-[11px] font-semibold text-white">
                   AI × 知识与探索
                 </span>
-                <span className="font-mono-tech text-[11px] uppercase tracking-[0.12em] text-[#7B8291]">
-                  REALITY PEER-REVIEW · TEAM GROUNDTRUTH
+                <span className="font-mono-tech text-[11px] tracking-[0.08em] text-[#7B8291]">
+                  TEAM GROUNDTRUTH
                 </span>
               </div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-[#111318] sm:text-[32px] sm:leading-[1.18]">
+              <h1 className="text-2xl font-extrabold tracking-tight text-[#111318] sm:text-[32px] sm:leading-[1.2]">
                 {BRAND.tagline}
               </h1>
               <p className="max-w-2xl text-sm leading-relaxed text-[#4A5160]">
-                把全网任何纸面宣称（官网卖点、技术基准、职场攻略、热榜争议）送入知乎一线实测标尺——自动拆解主张、逐句标红打孔，拨动你的真实处境查看结论何时反转。
+                贴一段产品卖点、技术评测、求职攻略，或直接输一个想弄明白的问题。系统会拆出里面的关键说法，对照知乎一线答主的实测逐条核对；换上你自己的条件，马上看到哪些结论会反过来。
               </p>
             </div>
 
-            {/* Target Specimen Input Console */}
+            {/* Input Box */}
             <div className="border border-[#111318]/20 bg-[#FDFCF9] p-4 sm:p-5">
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor="claim-input"
-                  className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.1em] text-[#4A5160]"
+                  className="text-xs font-bold text-[#111318]"
                 >
-                  INPUT SPECIMEN · 粘贴待核验文本 / 决策问题 / 知乎链接
+                  贴一段想核对的说法，或输一个问题
                 </label>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {presets.map((p) => {
@@ -421,7 +417,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                         key={p.id}
                         type="button"
                         onClick={() => loadPreset(p)}
-                        className={`font-mono-tech border px-2 py-0.5 text-[10.5px] font-semibold transition ${
+                        className={`border px-2 py-0.5 text-[11px] font-medium transition ${
                           isSelected
                             ? "border-[#111318] bg-[#111318] text-white"
                             : "border-[#DAD6CB] bg-[#F6F5F0] text-[#4A5160] hover:border-[#111318] hover:text-[#111318]"
@@ -439,13 +435,13 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                 rows={3}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="贴入一段产品宣传、开源框架 Benchmark、招聘 JD，或直接输入一个待决策问题…"
+                placeholder="例如：把一段电商详情页卖点、框架性能对比、招聘 JD 或知乎问题链接粘进来…"
                 className="w-full resize-none border border-[#DAD6CB] bg-[#F6F5F0]/60 px-3.5 py-2.5 text-sm leading-relaxed text-[#111318] outline-none transition focus:border-[#0052D9] focus:bg-white"
               />
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <span className="font-mono-tech text-[11px] text-[#7B8291]">
-                  双源并发：全网口径 × 知乎一线实测 · 原文程序校验
+                <span className="text-[11px] text-[#7B8291]">
+                  同时检索全网与知乎，所有引用直连原文
                 </span>
                 <div className="flex items-center gap-2">
                   {activeReport.mode === "preset" && (
@@ -467,27 +463,27 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                     {isVerifying ? (
                       <>
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        <span>双源取证中…</span>
+                        <span>正在核验…</span>
                       </>
                     ) : (
                       <>
                         <Search className="h-3.5 w-3.5" />
-                        <span>开始实证校准</span>
+                        <span>开始核验</span>
                       </>
                     )}
                   </button>
                 </div>
               </div>
 
-              {/* Live Zhihu Hot List Strip */}
+              {/* Live Zhihu Hot List */}
               <div className="mt-3.5 border-t border-[#EAE7DE] pt-2.5">
                 <div className="thin-scroll flex items-center gap-2 overflow-x-auto pb-1">
-                  <span className="font-mono-tech inline-flex shrink-0 items-center gap-1 border border-[#CC2E28]/25 bg-[#FDEEEC] px-2 py-0.5 text-[10.5px] font-bold text-[#A8201B]">
-                    <Flame className="h-3 w-3" /> 热榜直通
+                  <span className="inline-flex shrink-0 items-center gap-1 border border-[#CC2E28]/25 bg-[#FDEEEC] px-2 py-0.5 text-[11px] font-semibold text-[#A8201B]">
+                    <Flame className="h-3 w-3" /> 知乎热榜
                   </span>
                   {hotLoading ? (
-                    <span className="font-mono-tech text-[11px] text-[#7B8291]">
-                      FETCHING ZHIHU HOT LIST…
+                    <span className="text-[11px] text-[#7B8291]">
+                      正在加载今日热榜…
                     </span>
                   ) : hotList.length > 0 ? (
                     hotList.slice(0, 8).map((item, idx) => (
@@ -496,7 +492,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                         type="button"
                         disabled={isVerifying}
                         onClick={() =>
-                          runLiveVerify(`${item.title}\n参考母问题：${item.url}`, false)
+                          runLiveVerify(`${item.title}\n参考问题：${item.url}`, false)
                         }
                         title={item.summary || item.title}
                         className="shrink-0 border border-[#DAD6CB] bg-[#F6F5F0] px-2.5 py-0.5 text-[11px] text-[#4A5160] transition hover:border-[#0052D9] hover:bg-[#EDF3FE] hover:text-[#0052D9] disabled:opacity-50"
@@ -508,7 +504,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                     ))
                   ) : (
                     <span className="text-[11px] text-[#7B8291]">
-                      可直接粘贴任意宣传文案或知乎问题链接开始核验
+                      可以直接贴文字或知乎问题链接开始核验
                     </span>
                   )}
                 </div>
@@ -527,14 +523,14 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                     <div className="flex items-center gap-2 text-xs font-bold text-[#0040AD]">
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       <span className="font-mono-tech">
-                        STAGE 0{streamProgress.stage}/03
+                        {streamProgress.stage}/3
                       </span>
                       <span>{streamProgress.message}</span>
                     </div>
                     {streamProgress.evidenceCounts && (
-                      <span className="font-mono-tech border border-[#0052D9]/25 bg-white px-2 py-0.5 text-[10.5px] font-semibold text-[#0052D9]">
-                        ZHIHU {streamProgress.evidenceCounts.zhihu} · GLOBAL{" "}
-                        {streamProgress.evidenceCounts.global}
+                      <span className="font-mono-tech border border-[#0052D9]/25 bg-white px-2 py-0.5 text-[11px] font-medium text-[#0052D9]">
+                        知乎 {streamProgress.evidenceCounts.zhihu} 条 · 站外{" "}
+                        {streamProgress.evidenceCounts.global} 条
                       </span>
                     )}
                   </div>
@@ -552,7 +548,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                             className="border border-[#0052D9]/20 bg-white px-2.5 py-1.5 text-[11px] text-[#1D222B]"
                           >
                             <span className="font-mono-tech mr-1.5 font-bold text-[#0052D9]">
-                              C{i + 1}
+                              #{i + 1}
                             </span>
                             {c.claimText}
                           </div>
@@ -564,7 +560,6 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
             </div>
           </div>
 
-          {/* Right 5 Cols: Live Interactive Optical Calibration Instrument */}
           <div className="lg:col-span-5">
             <CalibrationInstrument
               evaluatedClaims={evaluatedClaims}
@@ -576,14 +571,14 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
           </div>
         </section>
 
-        {/* BAND 2: Executive Verdict + Inline Annotated Specimen */}
+        {/* BAND 2: Core Conclusion + Annotated Text */}
         <section className="space-y-4">
           <div className="border border-[#DAD6CB] bg-[#FDFCF9] p-5">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EAE7DE] pb-4">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={`font-mono-tech inline-flex items-center gap-1 border px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider ${
+                    className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-semibold ${
                       activeReport.mode === "live"
                         ? "border-[#0D7A5F]/30 bg-[#EAF6F1] text-[#0A624C]"
                         : "border-[#DAD6CB] bg-[#F6F5F0] text-[#4A5160]"
@@ -592,23 +587,20 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                     {activeReport.mode === "live" ? (
                       <>
                         <CheckCircle2 className="h-3 w-3" />
-                        {activeReport.cached ? "LIVE CACHED" : "LIVE VERIFIED"}
+                        {activeReport.cached ? "实时检索（缓存）" : "实时检索"}
                       </>
                     ) : (
                       <>
                         <Sparkles className="h-3 w-3 text-[#0052D9]" />
-                        PRESET SPECIMEN · 0 配额秒开
+                        内置示例
                       </>
                     )}
                   </span>
                   {activeReport.latencyMs && (
                     <span className="font-mono-tech text-[11px] text-[#7B8291]">
-                      {(activeReport.latencyMs / 1000).toFixed(1)}s
+                      耗时 {(activeReport.latencyMs / 1000).toFixed(1)}s
                     </span>
                   )}
-                  <span className="font-mono-tech text-[11px] text-[#7B8291]">
-                    DOC #{activeReport.id.replace(/[^a-zA-Z0-9]/g, "").slice(-6).toUpperCase()}
-                  </span>
                 </div>
                 <h2 className="text-xl font-extrabold tracking-tight text-[#111318]">
                   {activeReport.topicTitle}
@@ -624,13 +616,13 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                 }
                 className="inline-flex items-center gap-1.5 border border-[#111318] bg-[#FDFCF9] px-3.5 py-1.5 text-xs font-semibold text-[#111318] transition hover:bg-[#111318] hover:text-white"
               >
-                <FileDown className="h-3.5 w-3.5" /> 导出知乎复盘
+                <FileDown className="h-3.5 w-3.5" /> 导出 Markdown
               </button>
             </div>
 
             <div className="mt-4 border-l-2 border-[#0052D9] pl-4">
-              <div className="font-mono-tech mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#0052D9]">
-                PEER-REVIEW SUMMARY · 一句话总判断
+              <div className="mb-1 text-xs font-bold text-[#0052D9]">
+                核心结论
               </div>
               <p className="text-sm leading-relaxed text-[#1D222B]">
                 {activeReport.executiveVerdict}
@@ -652,32 +644,32 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
           />
         </section>
 
-        {/* BAND 3: Precision Flip-Condition Control Deck (Braun / Studio Toggle Bank) */}
+        {/* BAND 3: Interactive Condition Switcher */}
         {activeReport.flipAxes.length > 0 && (
           <section className="border border-[#111318]/20 bg-[#EFEDE6] p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#DAD6CB] pb-3">
               <div>
                 <div className="flex items-center gap-2">
                   <SlidersHorizontal className="h-4 w-4 text-[#0052D9]" />
-                  <span className="font-mono-tech text-xs font-bold uppercase tracking-[0.12em] text-[#111318]">
-                    FLIP-CONDITION SIMULATOR · 0ms 结论反转校准台
-                  </span>
+                  <h2 className="text-sm font-bold text-[#111318]">
+                    按你的情况试试
+                  </h2>
                 </div>
                 <p className="mt-1 text-xs text-[#4A5160]">
-                  切换你自己的真实约束条件——上方光学标尺节点、原文标红与下方评审结论将同步实时翻转。
+                  选好你的实际条件，上面的标尺、原文标注和下面每条结论都会立刻重算。
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <span
-                  className={`font-mono-tech border px-2.5 py-1 text-[11px] font-bold ${
+                  className={`border px-2.5 py-1 text-[11px] font-semibold ${
                     flippedCount > 0
                       ? "border-[#0052D9] bg-[#0052D9] text-white"
                       : "border-[#DAD6CB] bg-[#FDFCF9] text-[#4A5160]"
                   }`}
                 >
                   {flippedCount > 0
-                    ? `已触发 ${flippedCount} 项结论反转`
-                    : "选择不同处境测试反转边界"}
+                    ? `有 ${flippedCount} 条结论发生变化`
+                    : "切换条件查看变化"}
                 </span>
                 {!isDefaultConditions && (
                   <button
@@ -689,7 +681,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                     }
                     className="inline-flex items-center gap-1 border border-[#DAD6CB] bg-[#FDFCF9] px-2.5 py-1 text-[11px] font-semibold text-[#4A5160] hover:border-[#111318] hover:text-[#111318]"
                   >
-                    <RotateCcw className="h-3 w-3" /> 重置
+                    <RotateCcw className="h-3 w-3" /> 恢复默认
                   </button>
                 )}
               </div>
@@ -705,8 +697,8 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                     <span className="text-xs font-bold text-[#111318]">
                       {axis.label}
                     </span>
-                    <span className="font-mono-tech text-[10px] text-[#7B8291]">
-                      AXIS 0{axisIdx + 1}
+                    <span className="font-mono-tech text-[10.5px] text-[#7B8291]">
+                      条件 {axisIdx + 1}
                     </span>
                   </div>
                   <div className="space-y-1.5">
@@ -755,19 +747,19 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
           </section>
         )}
 
-        {/* BAND 4: Editorial Peer-Review Ledger (Claim-by-Claim Dossier) */}
+        {/* BAND 4: Claim-by-Claim Breakdown */}
         <section className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#111318] pb-2">
             <div className="flex items-baseline gap-2.5">
               <h2 className="text-base font-extrabold tracking-tight text-[#111318]">
-                逐条宣称同行评审对账单
+                逐条核对
               </h2>
               <span className="font-mono-tech text-xs text-[#7B8291]">
-                PEER-REVIEW LEDGER · {evaluatedClaims.length} CLAIMS
+                共 {evaluatedClaims.length} 条
               </span>
             </div>
             <span className="text-xs text-[#7B8291]">
-              点击任意证据编号 [Z1] 可打开原文摘录、评论区纠偏并直达知乎原回答
+              点下方来源标签可以看摘录，也可以直接跳去知乎看原回答
             </span>
           </div>
 
@@ -795,11 +787,10 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                         : "border-[#DAD6CB] hover:border-[#BDB8AA]"
                     }`}
                   >
-                    {/* Card Header Bar */}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAE7DE] bg-[#F6F5F0]/70 px-5 py-3">
                       <div className="flex flex-wrap items-center gap-2.5">
                         <span className="font-mono-tech bg-[#111318] px-2 py-0.5 text-xs font-bold text-white">
-                          C{idx + 1}
+                          #{idx + 1}
                         </span>
                         <span
                           className={`font-mono-tech border px-2 py-0.5 text-[11px] font-bold ${meta.badgeClass}`}
@@ -807,41 +798,39 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                           {meta.label} · {formatAxisScore(axisScore)}
                         </span>
                         {flipped && (
-                          <span className="font-mono-tech bg-[#0052D9] px-2 py-0.5 text-[10.5px] font-bold text-white">
-                            ⇄ 条件反转：{baseMeta.short} → {meta.short}
+                          <span className="bg-[#0052D9] px-2 py-0.5 text-[11px] font-semibold text-white">
+                            ⇄ 结论变化：{baseMeta.short} → {meta.short}
                           </span>
                         )}
                       </div>
-                      <span className="font-mono-tech text-[10.5px] uppercase tracking-wider text-[#7B8291]">
-                        {meta.enCode} · 置信度{" "}
+                      <span className="text-[11px] text-[#7B8291]">
+                        把握程度：
                         {claim.confidence === "high"
-                          ? "HIGH"
+                          ? "高"
                           : claim.confidence === "low"
-                          ? "LOW"
-                          : "MED"}
+                          ? "低"
+                          : "中"}
                       </span>
                     </div>
 
-                    {/* Claim Statement */}
                     <div className="px-5 pt-4">
                       <h3 className="text-base font-bold leading-snug text-[#111318]">
                         「{claim.claimText}」
                       </h3>
                     </div>
 
-                    {/* Side-by-Side Swiss Grid: Global Claim vs Zhihu GroundTruth */}
                     <div className="mt-4 grid border-y border-[#EAE7DE] md:grid-cols-2 md:divide-x md:divide-[#EAE7DE]">
                       <div className="p-5">
-                        <div className="font-mono-tech mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#7B8291]">
-                          GLOBAL CLAIM · 全网主流 / 官方宣称
+                        <div className="mb-2 text-xs font-bold text-[#7B8291]">
+                          全网常见说法
                         </div>
                         <p className="text-sm leading-relaxed text-[#4A5160]">
                           {claim.globalStance}
                         </p>
                       </div>
                       <div className="bg-[#EDF3FE]/25 p-5">
-                        <div className="font-mono-tech mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#0052D9]">
-                          ZHIHU GROUNDTRUTH · 知乎一线实测证伪
+                        <div className="mb-2 text-xs font-bold text-[#0052D9]">
+                          知乎一线实测
                         </div>
                         <p className="text-sm leading-relaxed text-[#111318]">
                           {claim.zhihuReality}
@@ -849,7 +838,6 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                       </div>
                     </div>
 
-                    {/* Key Nuance / Active Flip Banner */}
                     <div
                       className={`px-5 py-3 text-xs leading-relaxed ${
                         flipped
@@ -857,8 +845,8 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                           : "border-b border-[#EAE7DE] bg-[#F6F5F0]/50 text-[#4A5160]"
                       }`}
                     >
-                      <span className="font-mono-tech mr-2 font-bold uppercase">
-                        {flipped ? "FLIP TRIGGERED · 当前处境触发反转:" : "BOUNDARY · 关键分水岭:"}
+                      <span className="mr-1.5 font-bold">
+                        {flipped ? "当前条件下：" : "关键差异："}
                       </span>
                       <span className="font-medium text-[#111318]">
                         {activeOverride?.overrideNote || claim.keyNuance}
@@ -872,16 +860,13 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                           }}
                           className="ml-2 inline-flex items-center gap-0.5 font-semibold text-[#0052D9] underline underline-offset-4 hover:text-[#111318]"
                         >
-                          查触发原文 [{triggerEvidence.id} · @{triggerEvidence.authorName}]
+                          看对应原文 [{triggerEvidence.id} · @{triggerEvidence.authorName}]
                         </button>
                       )}
                     </div>
 
-                    {/* Evidence Citations Rail */}
                     <div className="flex flex-wrap items-center gap-2 px-5 py-3">
-                      <span className="font-mono-tech text-[10.5px] font-semibold uppercase tracking-wider text-[#7B8291]">
-                        EVIDENCE:
-                      </span>
+                      <span className="text-xs text-[#7B8291]">参考来源：</span>
                       {claim.evidenceIds.map((evId) => {
                         const ev = activeReport.evidences[evId];
                         if (!ev) return null;
@@ -917,8 +902,8 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                               </span>
                             )}
                             {ev.isHiddenGem && (
-                              <span className="font-mono-tech bg-[#0052D9] px-1 py-0.2 text-[9.5px] font-bold text-white">
-                                遗珠
+                              <span className="bg-[#0052D9] px-1 py-0.2 text-[10px] font-semibold text-white">
+                                低赞好答
                               </span>
                             )}
                             {ev.commentCounterpoint && (
@@ -938,33 +923,33 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
           </div>
         </section>
 
-        {/* BAND 5: Signal-to-Noise Audit Bar & Verbatim Evidence Archive */}
+        {/* BAND 5: Sources & Filtering */}
         <section className="border border-[#DAD6CB] bg-[#FDFCF9] p-5">
           <div className="mb-5 border-b border-[#EAE7DE] pb-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] text-[#7B8291]">
-                  SIGNAL-TO-NOISE AUDIT & VERBATIM ARCHIVE
-                </div>
-                <h2 className="mt-0.5 text-base font-extrabold text-[#111318]">
-                  信噪比审计漏斗与可溯源证据库
+                <h2 className="text-base font-extrabold text-[#111318]">
+                  参考来源与筛选记录
                 </h2>
+                <p className="mt-0.5 text-xs text-[#7B8291]">
+                  筛掉重复、推广和过短内容后保留的原文出处，每条都可直接点回原帖。
+                </p>
               </div>
 
               <div className="flex flex-wrap gap-1">
                 {(
                   [
-                    ["all", "全部实证"],
-                    ["gems", `沧海遗珠 (${activeReport.funnel.hiddenGemsFound})`],
-                    ["zhihu", "仅看知乎"],
-                    ["global", "仅看站外"],
+                    ["all", "全部来源"],
+                    ["gems", `低赞好答 (${activeReport.funnel.hiddenGemsFound})`],
+                    ["zhihu", "只看知乎"],
+                    ["global", "只看站外"],
                   ] as const
                 ).map(([key, label]) => (
                   <button
                     key={key}
                     type="button"
                     onClick={() => setEvidenceFilter(key)}
-                    className={`font-mono-tech border px-3 py-1 text-[11px] font-semibold transition ${
+                    className={`border px-3 py-1 text-xs font-medium transition ${
                       evidenceFilter === key
                         ? "border-[#111318] bg-[#111318] text-white"
                         : "border-[#DAD6CB] bg-[#F6F5F0] text-[#4A5160] hover:border-[#111318]"
@@ -976,18 +961,16 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
               </div>
             </div>
 
-            {/* Proportional Signal-to-Noise Bar */}
             <div className="mt-4 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 font-mono-tech text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-[#4A5160]">
-                  原始双源召回 <strong>{activeReport.funnel.totalScanned}</strong>
-                  （知乎 {activeReport.funnel.zhihuRawCount} / 站外{" "}
+                  共检索 <strong>{activeReport.funnel.totalScanned}</strong> 条（知乎{" "}
+                  {activeReport.funnel.zhihuRawCount} · 站外{" "}
                   {activeReport.funnel.globalRawCount}）
                 </span>
-                <span className="text-[#0052D9]">
-                  硬核留存率 {retentionRatio}%（保留{" "}
-                  {activeReport.funnel.retainedEvidence} · 滤除{" "}
-                  {activeReport.funnel.filteredNoise}）
+                <span className="font-mono-tech text-[#0052D9]">
+                  保留 {activeReport.funnel.retainedEvidence} 条 · 过滤{" "}
+                  {activeReport.funnel.filteredNoise} 条（留存 {retentionRatio}%）
                 </span>
               </div>
               <div className="flex h-2 w-full overflow-hidden bg-[#E6E3DA]">
@@ -1001,9 +984,9 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                   {activeReport.funnel.filterReasons.map((r, i) => (
                     <span
                       key={i}
-                      className="font-mono-tech border border-[#DAD6CB] bg-[#F6F5F0] px-2 py-0.5 text-[10.5px] text-[#7B8291]"
+                      className="border border-[#DAD6CB] bg-[#F6F5F0] px-2 py-0.5 text-[11px] text-[#7B8291]"
                     >
-                      {r.label} -{r.count}
+                      {r.label}：{r.count} 条
                     </span>
                   ))}
                 </div>
@@ -1013,7 +996,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
 
           {filteredEvidences.length === 0 ? (
             <div className="border border-dashed border-[#DAD6CB] py-10 text-center text-xs text-[#7B8291]">
-              当前筛选条件下暂无证据项
+              当前筛选下没有内容
             </div>
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
@@ -1030,7 +1013,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`font-mono-tech border px-1.5 py-0.5 text-[10px] font-bold ${
+                          className={`font-mono-tech border px-1.5 py-0.5 text-[10.5px] font-bold ${
                             ev.source === "zhihu"
                               ? "border-[#0052D9]/30 bg-[#EDF3FE] text-[#0052D9]"
                               : "border-[#DAD6CB] bg-[#F6F5F0] text-[#4A5160]"
@@ -1039,13 +1022,13 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                           {ev.id} · {ev.source === "zhihu" ? "知乎" : "站外"}
                         </span>
                         {ev.isHiddenGem && (
-                          <span className="font-mono-tech bg-[#0052D9] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                            沧海遗珠
+                          <span className="bg-[#0052D9] px-1.5 py-0.5 text-[10.5px] font-semibold text-white">
+                            低赞好答
                           </span>
                         )}
                         {ev.verbatimVerified && (
-                          <span className="font-mono-tech inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#0D7A5F]">
-                            <ShieldCheck className="h-3 w-3" /> 原文校验
+                          <span className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[#0D7A5F]">
+                            <ShieldCheck className="h-3 w-3" /> 原文直出
                           </span>
                         )}
                       </div>
@@ -1064,13 +1047,13 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
 
                     {ev.isHiddenGem && ev.hiddenGemReason && (
                       <p className="mt-2 border-l-2 border-[#0052D9] bg-[#EDF3FE]/60 px-2.5 py-1 text-[11px] text-[#003A9C]">
-                        打捞理由：{ev.hiddenGemReason}
+                        推荐理由：{ev.hiddenGemReason}
                       </p>
                     )}
 
                     {ev.commentCounterpoint && (
                       <p className="mt-2 border-l-2 border-[#B45309] bg-[#FDF4E6] px-2.5 py-1 text-[11px] text-[#78350F]">
-                        评论区补刀：{ev.commentCounterpoint}
+                        评论区补充：{ev.commentCounterpoint}
                       </p>
                     )}
                   </div>
@@ -1096,7 +1079,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-0.5 font-bold text-[#0052D9] hover:text-[#111318]"
                       >
-                        直达原文 <ArrowUpRight className="h-3.5 w-3.5" />
+                        看原文 <ArrowUpRight className="h-3.5 w-3.5" />
                       </a>
                     </div>
                   </div>
@@ -1106,13 +1089,12 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
           )}
         </section>
 
-        {/* Minimal Editorial Colophon Footer */}
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DAD6CB] pt-4 text-[11px] text-[#7B8291]">
           <div className="font-mono-tech">
-            {BRAND.fullTitle} · TEAM GROUNDTRUTH · ZHIHU HACKATHON S3
+            {BRAND.fullTitle} · TEAM GROUNDTRUTH · 知乎黑客松 S3
           </div>
           <div>
-            所有知乎卡片均直连知乎开放平台接口并保留官方溯源链接，AI 结论仅作决策辅助，不替代原始全文。
+            所有知乎内容均来自开放平台接口并保留原文链接，核对结论仅供参考，重要决定请点回原帖看全文。
           </div>
         </footer>
       </main>
