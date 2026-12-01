@@ -17,6 +17,7 @@
 - 跳出“知X”撞名红海，定名为 **「真尺 · GroundTruth」**（`TEAM GroundTruth`）
 - 按 `assets/brand/cover-v2-editorial-light.jpg` 视觉基因完成全站 **Editorial Light · 精密光学校准仪** 重设计：新增交互式 SVG `+1.0 ~ -1.0` 光学信号校准标尺（`CalibrationInstrument`）、原文行内逐句标红批注标本（`AnnotatedSpecimen`）、Braun 风格 0ms 结论反转切换台与程序级原文核验徽标
 - 制定「两步走」站内预告与开源存证策略：起草知乎痛点征集预告帖（`docs/community/teaser-post.md`）并初始化 Git 时间戳存证
+- 吸纳队友体验反馈，完成 v3 交互降噪重构：拆分为「极简纯净首页（输入框 + 3 张示例卡 + 单行热榜）」「居中 3 步加载」「聚焦式同屏联动结果页（胶囊条件开关直驱右侧 SVG 标尺 + 单条聚焦详情 + 默认折叠来源栏）」，并全站去除 AI 造词腔
 
 ## 开源组件与第三方素材引用清单
 

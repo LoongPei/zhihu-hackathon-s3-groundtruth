@@ -16,29 +16,27 @@ interface CalibrationInstrumentProps {
 }
 
 const NOISE_DOTS = [
-  { x: 18, y: 126, r: 2.1, o: 0.35 },
-  { x: 29, y: 112, r: 1.6, o: 0.28 },
-  { x: 34, y: 142, r: 2.3, o: 0.42 },
-  { x: 43, y: 102, r: 1.8, o: 0.25 },
-  { x: 48, y: 125, r: 2.6, o: 0.5 },
-  { x: 54, y: 151, r: 1.9, o: 0.36 },
-  { x: 61, y: 115, r: 2.2, o: 0.45 },
-  { x: 65, y: 137, r: 1.7, o: 0.32 },
-  { x: 74, y: 106, r: 2.0, o: 0.28 },
-  { x: 76, y: 128, r: 2.4, o: 0.52 },
-  { x: 72, y: 156, r: 1.8, o: 0.3 },
-  { x: 24, y: 152, r: 1.5, o: 0.24 },
-  { x: 39, y: 162, r: 2.0, o: 0.3 },
-  { x: 58, y: 97, r: 1.6, o: 0.25 },
-  { x: 83, y: 118, r: 1.7, o: 0.4 },
-  { x: 85, y: 144, r: 1.9, o: 0.38 },
+  { x: 18, y: 120, r: 2.1, o: 0.32 },
+  { x: 30, y: 106, r: 1.6, o: 0.25 },
+  { x: 35, y: 136, r: 2.3, o: 0.38 },
+  { x: 44, y: 98, r: 1.8, o: 0.24 },
+  { x: 49, y: 120, r: 2.5, o: 0.45 },
+  { x: 55, y: 144, r: 1.9, o: 0.32 },
+  { x: 62, y: 110, r: 2.2, o: 0.4 },
+  { x: 67, y: 131, r: 1.7, o: 0.3 },
+  { x: 75, y: 102, r: 1.9, o: 0.26 },
+  { x: 77, y: 123, r: 2.3, o: 0.48 },
+  { x: 72, y: 150, r: 1.8, o: 0.28 },
+  { x: 26, y: 146, r: 1.5, o: 0.22 },
+  { x: 41, y: 154, r: 1.9, o: 0.26 },
+  { x: 58, y: 92, r: 1.6, o: 0.22 },
 ];
 
-const AXIS_X = 114;
-const LENS_X = 176;
-const NODE_X = 278;
-const Y_TOP = 30;
-const Y_BOTTOM = 230;
+const AXIS_X = 112;
+const LENS_X = 172;
+const NODE_X = 272;
+const Y_TOP = 26;
+const Y_BOTTOM = 214;
 const Y_MID = (Y_TOP + Y_BOTTOM) / 2;
 
 function scoreToY(score: number): number {
@@ -55,7 +53,7 @@ function layoutNodes(evaluatedClaims: EvaluatedClaim[]) {
   }));
 
   raw.sort((a, b) => a.targetY - b.targetY);
-  const minGap = 28;
+  const minGap = 30;
   for (let i = 1; i < raw.length; i++) {
     if (raw[i].y - raw[i - 1].y < minGap) {
       raw[i].y = raw[i - 1].y + minGap;
@@ -104,43 +102,37 @@ export function CalibrationInstrument({
 
   return (
     <div className="flex h-full flex-col justify-between border border-[#DAD6CB] bg-[#FDFCF9]">
-      {/* Instrument Top Readout */}
-      <div className="flex items-start justify-between border-b border-[#DAD6CB] px-4 py-3">
-        <div>
-          <div className="text-[11px] font-semibold text-[#7B8291]">
-            综合匹配度
-          </div>
-          <div className="mt-1 flex items-baseline gap-2.5">
-            <span
-              className="font-mono-tech text-3xl font-bold tracking-tight transition-colors duration-300"
-              style={{ color: avgColor }}
-            >
-              {formatAxisScore(avgScore)}
-            </span>
-            <span className="font-mono-tech text-[11px] text-[#7B8291]">
-              -1.00 不符 / +1.00 成立
-            </span>
-          </div>
-        </div>
-        <div className="text-right">
-          <div className="text-[11px] text-[#7B8291]">条件变化</div>
-          <div
-            className={`mt-1 text-xs font-semibold ${
-              flippedCount > 0 ? "text-[#0052D9]" : "text-[#4A5160]"
-            }`}
+      {/* Header Readout */}
+      <div className="flex items-center justify-between border-b border-[#EAE7DE] px-4 py-3">
+        <div className="flex items-baseline gap-2.5">
+          <span
+            className="font-mono-tech text-2xl font-bold tracking-tight transition-colors duration-300"
+            style={{ color: avgColor }}
           >
-            {flippedCount > 0 ? `${flippedCount} 条已反转` : "默认条件"}
-          </div>
+            {formatAxisScore(avgScore)}
+          </span>
+          <span className="text-xs text-[#7B8291]">
+            实测匹配度
+          </span>
         </div>
+        <span
+          className={`px-2 py-0.5 text-[11px] font-semibold transition ${
+            flippedCount > 0
+              ? "bg-[#0052D9] text-white"
+              : "bg-[#F6F5F0] text-[#4A5160]"
+          }`}
+        >
+          {flippedCount > 0 ? `${flippedCount} 条已反转` : "点圆点切换条目"}
+        </span>
       </div>
 
-      {/* Live SVG Calibration Scale */}
-      <div className="relative px-2 py-2">
+      {/* Interactive SVG Calibration Scale */}
+      <div className="px-2 py-1.5">
         <svg
-          viewBox="0 0 364 256"
+          viewBox="0 0 360 240"
           className="h-auto w-full select-none"
           role="img"
-          aria-label="实测匹配度标尺"
+          aria-label="实测匹配度交互标尺"
         >
           {ticks.map((t) => {
             const y = scoreToY(t.val);
@@ -149,9 +141,9 @@ export function CalibrationInstrument({
                 <line
                   x1={AXIS_X}
                   y1={y}
-                  x2={352}
+                  x2={348}
                   y2={y}
-                  stroke={t.val === 0 ? "#BDB8AA" : "#E8E5DC"}
+                  stroke={t.val === 0 ? "#BDB8AA" : "#EAE7DE"}
                   strokeWidth={t.val === 0 ? "1" : "0.75"}
                   strokeDasharray={t.val === 0 ? "none" : "2 3"}
                 />
@@ -167,7 +159,7 @@ export function CalibrationInstrument({
                   x={AXIS_X - 10}
                   y={y + 3.5}
                   textAnchor="end"
-                  className="font-mono-tech fill-[#4A5160] text-[9.5px]"
+                  className="font-mono-tech fill-[#7B8291] text-[9.5px]"
                 >
                   {t.label}
                 </text>
@@ -177,17 +169,34 @@ export function CalibrationInstrument({
 
           <line
             x1={AXIS_X}
-            y1={Y_TOP - 12}
+            y1={Y_TOP - 10}
             x2={AXIS_X}
-            y2={Y_BOTTOM + 12}
+            y2={Y_BOTTOM + 10}
             stroke="#0052D9"
             strokeWidth="1.25"
           />
           <polygon
-            points={`${AXIS_X},${Y_TOP - 18} ${AXIS_X - 3.5},${Y_TOP - 11} ${AXIS_X + 3.5},${Y_TOP - 11}`}
+            points={`${AXIS_X},${Y_TOP - 16} ${AXIS_X - 3.5},${Y_TOP - 9} ${AXIS_X + 3.5},${Y_TOP - 9}`}
             fill="#0052D9"
           />
 
+          {/* Zone Hint Labels */}
+          <text
+            x={AXIS_X + 8}
+            y={Y_TOP - 4}
+            className="fill-[#0D7A5F] text-[8.5px] font-medium"
+          >
+            成立
+          </text>
+          <text
+            x={AXIS_X + 8}
+            y={Y_BOTTOM + 12}
+            className="fill-[#CC2E28] text-[8.5px] font-medium"
+          >
+            不符
+          </text>
+
+          {/* Left Scatter */}
           {NOISE_DOTS.map((d, i) => (
             <circle
               key={i}
@@ -199,27 +208,20 @@ export function CalibrationInstrument({
             />
           ))}
           <text
-            x={50}
-            y={184}
+            x={48}
+            y={178}
             textAnchor="middle"
             className="font-mono-tech fill-[#7B8291] text-[8.5px]"
           >
-            检索 {funnel.totalScanned} 条
-          </text>
-          <text
-            x={50}
-            y={196}
-            textAnchor="middle"
-            className="font-mono-tech fill-[#7B8291] text-[8.5px]"
-          >
-            过滤 {funnel.filteredNoise} 条
+            搜 {funnel.totalScanned} · 筛 -{funnel.filteredNoise}
           </text>
 
+          {/* Convergence Cone */}
           <line
             x1={AXIS_X}
             y1={Y_MID}
             x2={LENS_X}
-            y2={Y_MID - 24}
+            y2={Y_MID - 22}
             stroke="#9AA0AE"
             strokeWidth="0.8"
           />
@@ -227,20 +229,21 @@ export function CalibrationInstrument({
             x1={AXIS_X}
             y1={Y_MID}
             x2={LENS_X}
-            y2={Y_MID + 24}
+            y2={Y_MID + 22}
             stroke="#9AA0AE"
             strokeWidth="0.8"
           />
 
+          {/* Center Lens */}
           <g transform={`translate(${LENS_X}, ${Y_MID})`}>
-            <line x1="0" y1="-44" x2="0" y2="44" stroke="#0052D9" strokeWidth="0.7" opacity="0.55" />
-            <line x1="-28" y1="0" x2="28" y2="0" stroke="#0052D9" strokeWidth="0.7" opacity="0.55" />
-            <circle r="24" fill="#FDFCF9" fillOpacity="0.7" stroke="#0052D9" strokeWidth="1" opacity="0.8" />
-            <circle r="14" fill="none" stroke="#111318" strokeWidth="0.85" opacity="0.6" />
-            <circle r="5" fill="none" stroke="#0052D9" strokeWidth="1" />
-            <path d="M-21 -30 h6 M-18 -33 v6 M15 -30 h6 M18 -33 v6 M-21 30 h6 M-18 27 v6 M15 30 h6 M18 27 v6" stroke="#7B8291" strokeWidth="0.8" />
+            <line x1="0" y1="-40" x2="0" y2="40" stroke="#0052D9" strokeWidth="0.7" opacity="0.5" />
+            <line x1="-26" y1="0" x2="26" y2="0" stroke="#0052D9" strokeWidth="0.7" opacity="0.5" />
+            <circle r="22" fill="#FDFCF9" fillOpacity="0.75" stroke="#0052D9" strokeWidth="1" opacity="0.85" />
+            <circle r="13" fill="none" stroke="#111318" strokeWidth="0.85" opacity="0.6" />
+            <circle r="4.5" fill="none" stroke="#0052D9" strokeWidth="1" />
           </g>
 
+          {/* Interactive Claim Nodes */}
           {positioned.map(({ ev, idx, y }) => {
             const meta = VERDICT_META[ev.effectiveVerdict];
             const isActive = activeClaimId === ev.claim.id;
@@ -251,51 +254,50 @@ export function CalibrationInstrument({
                 className="cursor-pointer"
               >
                 <line
-                  x1={LENS_X + 18}
+                  x1={LENS_X + 16}
                   y1={Y_MID}
                   x2={NODE_X}
                   y2={y}
                   stroke={meta.hex}
-                  strokeWidth={isActive ? "1.8" : "1.1"}
-                  strokeOpacity={isActive ? "0.95" : "0.62"}
+                  strokeWidth={isActive ? "2" : "1.1"}
+                  strokeOpacity={isActive ? "0.95" : "0.55"}
                   className="calibration-ray"
                 />
                 {isActive && (
                   <circle
                     cx={NODE_X}
                     cy={y}
-                    r="10"
-                    fill="none"
+                    r="10.5"
+                    fill={meta.bgHex}
                     stroke={meta.hex}
-                    strokeWidth="1"
-                    strokeDasharray="2 2"
+                    strokeWidth="1.2"
                     className="calibration-node"
                   />
                 )}
                 <circle
                   cx={NODE_X}
                   cy={y}
-                  r={ev.flipped ? "6.2" : "5.2"}
+                  r={isActive ? "6" : "5"}
                   fill={ev.effectiveVerdict === "insufficient" ? "#FDFCF9" : meta.hex}
                   stroke={meta.hex}
                   strokeWidth="1.6"
                   className="calibration-node"
                 />
                 <text
-                  x={NODE_X + 12}
-                  y={y - 1.5}
-                  className="font-mono-tech text-[10px] font-bold"
+                  x={NODE_X + 14}
+                  y={y - 1}
+                  className="font-mono-tech text-[10.5px] font-bold"
                   fill={isActive ? "#111318" : meta.hex}
                 >
                   #{idx + 1} {meta.short}
                 </text>
                 <text
-                  x={NODE_X + 12}
-                  y={y + 9.5}
+                  x={NODE_X + 14}
+                  y={y + 10}
                   className="font-mono-tech fill-[#7B8291] text-[8.5px]"
                 >
                   {formatAxisScore(ev.axisScore)}
-                  {ev.flipped ? " ⇄ 反转" : ""}
+                  {ev.flipped ? " ⇄" : ""}
                 </text>
               </g>
             );
@@ -303,26 +305,17 @@ export function CalibrationInstrument({
         </svg>
       </div>
 
-      {/* Bottom Summary Strip */}
-      <div className="grid grid-cols-3 divide-x divide-[#DAD6CB] border-t border-[#DAD6CB] bg-[#F6F5F0]/70 text-center">
-        <div className="px-2 py-2.5">
-          <div className="text-[10.5px] font-medium text-[#7B8291]">有效来源</div>
-          <div className="font-mono-tech mt-0.5 text-xs font-bold text-[#0052D9]">
-            {funnel.retainedEvidence} 条
-          </div>
-        </div>
-        <div className="px-2 py-2.5">
-          <div className="text-[10.5px] font-medium text-[#7B8291]">低赞好答</div>
-          <div className="font-mono-tech mt-0.5 text-xs font-bold text-[#111318]">
-            {funnel.hiddenGemsFound} 条
-          </div>
-        </div>
-        <div className="px-2 py-2.5">
-          <div className="text-[10.5px] font-medium text-[#7B8291]">引用核验</div>
-          <div className="font-mono-tech mt-0.5 text-xs font-bold text-[#0D7A5F]">
-            100% 原文
-          </div>
-        </div>
+      {/* Minimal Bottom Metrics */}
+      <div className="flex items-center justify-around border-t border-[#EAE7DE] bg-[#F6F5F0]/60 px-3 py-2 text-[11px] text-[#4A5160]">
+        <span>
+          有效来源 <strong className="font-mono-tech text-[#0052D9]">{funnel.retainedEvidence}</strong>
+        </span>
+        <span className="h-3 w-px bg-[#DAD6CB]" />
+        <span>
+          低赞好答 <strong className="font-mono-tech text-[#111318]">{funnel.hiddenGemsFound}</strong>
+        </span>
+        <span className="h-3 w-px bg-[#DAD6CB]" />
+        <span className="text-[#0D7A5F] font-medium">100% 原文直链</span>
       </div>
     </div>
   );

@@ -72,22 +72,25 @@ export function AnnotatedSpecimen({
   const { segments, matchedCount } = buildSegments(inputRaw, evaluatedClaims);
 
   return (
-    <div className="border border-[#DAD6CB] bg-[#FDFCF9] p-4 sm:p-5">
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#EAE7DE] pb-2">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-[#111318]">原文核对</span>
-          {matchedCount > 0 && (
-            <span className="border border-[#0052D9]/25 bg-[#EDF3FE] px-1.5 py-0.5 text-[11px] font-medium text-[#0052D9]">
-              已标出 {matchedCount} 处关键说法
-            </span>
-          )}
-        </div>
-        <span className="text-[11px] text-[#7B8291]">
-          点高亮文字可跳到对应解析，切换下方条件时标注色会跟着变
+    <div className="border border-[#DAD6CB] bg-[#FDFCF9] px-4 py-3.5">
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] text-[#7B8291]">
+        <span className="font-semibold text-[#4A5160]">
+          原文标注{matchedCount > 0 ? `（点高亮句切换详情）` : ""}
         </span>
+        <div className="flex items-center gap-3">
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-[#0D7A5F]" /> 成立
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-[#B45309]" /> 看条件
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-[#CC2E28]" /> 不符
+          </span>
+        </div>
       </div>
 
-      <p className="text-[15px] leading-[1.95] text-[#1D222B]">
+      <p className="text-[14px] leading-[1.85] text-[#1D222B]">
         {segments.map((seg, i) => {
           if (!seg.evaluated || seg.claimIdx === undefined) {
             return <span key={i}>{seg.text}</span>;
@@ -99,48 +102,18 @@ export function AnnotatedSpecimen({
               key={i}
               type="button"
               onClick={() => onSelectClaim(seg.evaluated!.claim.id)}
-              title={`点击查看第 ${seg.claimIdx + 1} 条解析：${meta.label}`}
-              className={`mx-0.5 inline cursor-pointer rounded-[2px] px-1 py-0.5 text-left underline decoration-2 underline-offset-4 transition-colors duration-200 ${meta.highlightClass} ${meta.underlineClass} ${
-                isActive ? "font-semibold" : ""
+              className={`mx-0.5 inline cursor-pointer rounded-[2px] px-1 py-0.5 text-left underline underline-offset-4 transition-colors duration-200 ${meta.highlightClass} ${meta.underlineClass} ${
+                isActive ? "font-semibold decoration-[2.5px]" : "decoration-2 opacity-85 hover:opacity-100"
               }`}
             >
               <span>{seg.text}</span>
-              <sup className="font-mono-tech ml-1 inline-block rounded-[2px] bg-[#111318] px-1 py-0.5 text-[9.5px] font-bold leading-none text-white">
+              <sup className="font-mono-tech ml-1 inline-block rounded-[2px] bg-[#111318] px-1 py-0.5 text-[9px] font-bold leading-none text-white">
                 #{seg.claimIdx + 1}
               </sup>
             </button>
           );
         })}
       </p>
-
-      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#EAE7DE] pt-2.5">
-        {evaluatedClaims.map((ev, idx) => {
-          const meta = VERDICT_META[ev.effectiveVerdict];
-          const isActive = activeClaimId === ev.claim.id;
-          return (
-            <button
-              key={ev.claim.id}
-              type="button"
-              onClick={() => onSelectClaim(ev.claim.id)}
-              className={`inline-flex items-center gap-1.5 border px-2 py-0.5 text-[11px] transition ${
-                isActive
-                  ? "border-[#111318] bg-[#111318] text-white"
-                  : "border-[#DAD6CB] bg-[#F6F5F0] text-[#4A5160] hover:border-[#111318]"
-              }`}
-            >
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: isActive ? "#FFFFFF" : meta.hex }}
-              />
-              <span className="font-mono-tech font-semibold">#{idx + 1}</span>
-              <span>{meta.label}</span>
-              {ev.flipped && (
-                <span className="font-mono-tech text-[10px] opacity-80">⇄</span>
-              )}
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 }
