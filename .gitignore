@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+web/.next/
+web/out/
+web/build/
+dist/
+dist-aiworks/
+*.tsbuildinfo
+
+# Secrets & local env (NEVER commit keys/tokens per Zhihu Hackathon rules)
+.env
+.env.*
+!.env.example
+*.secret
+*.pem
+*.key
+secrets/
+
+# Deployment archives (AiWorks ZIPs may contain injected build secrets)
+*.zip
+*.tar.gz
+
+# Logs & caches
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.turbo/
+.cache/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+!.vscode/extensions.json
