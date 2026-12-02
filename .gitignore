@@ -30,6 +30,9 @@ pnpm-debug.log*
 .turbo/
 .cache/
 
+# Local scratch / private review notes (do not push to public repo)
+保留文件夹/
+
 # OS / IDE
 .DS_Store
 Thumbs.db
