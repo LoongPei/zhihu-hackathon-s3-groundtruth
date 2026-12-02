@@ -12,7 +12,6 @@ import {
   ChevronUp,
   Cpu,
   FileDown,
-  Flame,
   LogIn,
   LogOut,
   MessageSquareWarning,
@@ -25,6 +24,7 @@ import {
 import { EvidenceDrawer } from "@/components/EvidenceDrawer";
 import { ExportMarkdownModal } from "@/components/ExportMarkdownModal";
 import { GroundTruthMark } from "@/components/GroundTruthMark";
+import { HotTopicsBar } from "@/components/HotTopicsBar";
 import { VerdictGauge } from "@/components/VerdictGauge";
 import { ZhihuEmbedDemo } from "@/components/ZhihuEmbedDemo";
 import {
@@ -105,6 +105,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
   const [exportMarkdown, setExportMarkdown] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const homeInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const refreshStatus = async () => {
     try {
@@ -389,6 +390,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
           {/* Apple-clean Floating Input Pill Card */}
           <div className="apple-surface mt-9 rounded-[28px] p-3 sm:p-4">
             <textarea
+              ref={homeInputRef}
               rows={3}
               value={input}
               onChange={(e) => {
@@ -458,28 +460,18 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
             ))}
           </div>
 
-          {/* Quiet Live Hot List */}
-          {hotList.length > 0 && (
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
-              <span className="inline-flex items-center gap-1 text-xs text-[#86868B]">
-                <Flame className="h-3.5 w-3.5 text-[#E11D48]" /> 热榜：
-              </span>
-              {hotList.slice(0, 3).map((item, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() =>
-                    runLiveVerify(`${item.title}\n参考问题：${item.url}`, false)
-                  }
-                  className="rounded-full bg-white/75 px-3 py-1 text-xs text-[#6E6E73] ring-1 ring-black/[0.05] transition hover:bg-white hover:text-[#0066FF]"
-                >
-                  {item.title.length > 15
-                    ? `${item.title.slice(0, 15)}…`
-                    : item.title}
-                </button>
-              ))}
-            </div>
-          )}
+          {/* Auto-Rotating + Manual Shuffle Hot Topics with Hover Preview */}
+          <HotTopicsBar
+            items={hotList}
+            onVerify={(item) =>
+              runLiveVerify(`${item.title}\n参考问题：${item.url}`, false)
+            }
+            onFillInput={(item) => {
+              setInput(`${item.title}\n参考问题：${item.url}`);
+              setErrorMsg(null);
+              homeInputRef.current?.focus();
+            }}
+          />
         </main>
       )}
 
