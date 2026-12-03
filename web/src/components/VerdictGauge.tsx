@@ -1,19 +1,22 @@
 "use client";
 
+import type { VerdictType } from "@/lib/types";
 import { summarizeOverall, type EvaluatedClaim } from "@/lib/verdict";
 
 interface VerdictGaugeProps {
   evaluatedClaims: EvaluatedClaim[];
   flippedCount: number;
+  baseOverallVerdict?: VerdictType;
   compact?: boolean;
 }
 
 export function VerdictGauge({
   evaluatedClaims,
   flippedCount,
+  baseOverallVerdict,
   compact = false,
 }: VerdictGaugeProps) {
-  const overall = summarizeOverall(evaluatedClaims);
+  const overall = summarizeOverall(evaluatedClaims, baseOverallVerdict);
   const clampedPct = Math.max(6, Math.min(94, overall.percent));
 
   return (

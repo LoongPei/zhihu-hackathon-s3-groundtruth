@@ -137,7 +137,10 @@ export interface OverallSummary {
   counts: Record<VerdictType, number>;
 }
 
-export function summarizeOverall(evaluated: EvaluatedClaim[]): OverallSummary {
+export function summarizeOverall(
+  evaluated: EvaluatedClaim[],
+  baseOverallVerdict?: VerdictType
+): OverallSummary {
   const counts: Record<VerdictType, number> = {
     supported: 0,
     conditional: 0,
@@ -145,18 +148,71 @@ export function summarizeOverall(evaluated: EvaluatedClaim[]): OverallSummary {
     outdated: 0,
     insufficient: 0,
   };
+  let flippedCount = 0;
   for (const item of evaluated) {
     counts[item.effectiveVerdict] += 1;
+    if (item.flipped) flippedCount += 1;
   }
 
   const total = Math.max(evaluated.length, 1);
-  const avg = Math.round(
+  const avgFromClaims = Math.round(
     evaluated.reduce((s, item) => s + item.meterPercent, 0) / total
   );
 
+  // When in baseline state (no user condition flips) and backend gave an explicit overallVerdict,
+  // anchor the gauge & label to it so the visual meter NEVER contradicts the headline conclusion.
+  if (flippedCount === 0 && baseOverallVerdict) {
+    if (baseOverallVerdict === "debunked") {
+      return {
+        percent: Math.min(avgFromClaims, 18),
+        headline: "与实测/事实不符",
+        toneHex: "#E11D48",
+        pillClass: "bg-[#FFF1F2] text-[#BE123C]",
+        counts,
+      };
+    }
+    if (baseOverallVerdict === "outdated") {
+      return {
+        percent: Math.min(avgFromClaims, 32),
+        headline: "信息已过时",
+        toneHex: "#64748B",
+        pillClass: "bg-[#F1F5F9] text-[#475569]",
+        counts,
+      };
+    }
+    if (baseOverallVerdict === "insufficient") {
+      return {
+        percent: 50,
+        headline: "社区实测样本不足",
+        toneHex: "#0066FF",
+        pillClass: "bg-[#EFF6FF] text-[#0052CC]",
+        counts,
+      };
+    }
+    if (baseOverallVerdict === "conditional") {
+      const clamped = Math.max(36, Math.min(64, avgFromClaims));
+      return {
+        percent: clamped,
+        headline: "部分成立，很看个人条件",
+        toneHex: "#D97706",
+        pillClass: "bg-[#FFFBEB] text-[#B45309]",
+        counts,
+      };
+    }
+    if (baseOverallVerdict === "supported") {
+      return {
+        percent: Math.max(avgFromClaims, 80),
+        headline: "基本与实测一致",
+        toneHex: "#16A34A",
+        pillClass: "bg-[#ECFDF3] text-[#15803D]",
+        counts,
+      };
+    }
+  }
+
   if (counts.supported === evaluated.length && evaluated.length > 0) {
     return {
-      percent: avg,
+      percent: avgFromClaims,
       headline: "基本与实测一致",
       toneHex: "#16A34A",
       pillClass: "bg-[#ECFDF3] text-[#15803D]",
@@ -165,16 +221,16 @@ export function summarizeOverall(evaluated: EvaluatedClaim[]): OverallSummary {
   }
   if (counts.debunked >= Math.ceil(total * 0.6)) {
     return {
-      percent: avg,
+      percent: avgFromClaims,
       headline: "多数说法与实测不符",
       toneHex: "#E11D48",
       pillClass: "bg-[#FFF1F2] text-[#BE123C]",
       counts,
     };
   }
-  if (counts.supported > counts.debunked && avg >= 62) {
+  if (counts.supported > counts.debunked && avgFromClaims >= 62) {
     return {
-      percent: avg,
+      percent: avgFromClaims,
       headline: "整体靠谱，局部看条件",
       toneHex: "#16A34A",
       pillClass: "bg-[#ECFDF3] text-[#15803D]",
@@ -182,7 +238,7 @@ export function summarizeOverall(evaluated: EvaluatedClaim[]): OverallSummary {
     };
   }
   return {
-    percent: avg,
+    percent: avgFromClaims,
     headline: "部分成立，很看个人条件",
     toneHex: "#D97706",
     pillClass: "bg-[#FFFBEB] text-[#B45309]",
@@ -240,10 +296,10 @@ export function buildZhihuReviewMarkdown(
   const evaluated = report.claims.map((c) =>
     evaluateClaimWithConditions(c, selectedOptions)
   );
-  const overall = summarizeOverall(evaluated);
+  const overall = summarizeOverall(evaluated, report.overallVerdict);
 
   const lines: string[] = [];
-  lines.push(`# ${report.topicTitle}`);
+  lines.push(`# ${report.verdictHeadline || report.topicTitle}`);
   lines.push("");
   lines.push(`> 核验结论：**${overall.headline}**`);
   lines.push(`> ${report.executiveVerdict}`);

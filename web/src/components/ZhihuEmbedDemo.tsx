@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowUpRight,
   Bookmark,
   Check,
   ChevronDown,
@@ -18,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { GroundTruthMark } from "@/components/GroundTruthMark";
+import { SourceChipWithHover } from "@/components/SourceHoverCard";
 import { VerdictGauge } from "@/components/VerdictGauge";
 import {
   buildZhihuCommentDraft,
@@ -945,11 +945,15 @@ export function ZhihuEmbedDemo({
                 )}
 
                 {activeUserCheck && (
-                  <div className="rounded-xl bg-[#F5F5F7] px-3.5 py-2.5 text-xs text-[#6E6E73]">
-                    划选句：
-                    <span className="font-medium text-[#1D1D1F]">
-                      「{activeUserCheck.quote}」
-                    </span>
+                  <div className="space-y-1.5 rounded-xl bg-[#F5F5F7] px-3.5 py-2.5 text-xs">
+                    {activeUserCheck.report.verdictHeadline && (
+                      <div className="font-bold text-[#1D1D1F]">
+                        {activeUserCheck.report.verdictHeadline}
+                      </div>
+                    )}
+                    <div className="text-[#6E6E73]">
+                      划选句：「{activeUserCheck.quote}」
+                    </div>
                   </div>
                 )}
 
@@ -957,6 +961,11 @@ export function ZhihuEmbedDemo({
                 <VerdictGauge
                   evaluatedClaims={displayEvaluated}
                   flippedCount={flippedCount}
+                  baseOverallVerdict={
+                    activeUserCheck
+                      ? activeUserCheck.report.overallVerdict
+                      : undefined
+                  }
                   compact
                 />
 
@@ -1094,17 +1103,15 @@ export function ZhihuEmbedDemo({
                               )}
                             {refs.length > 0 && (
                               <div className="flex flex-wrap gap-1.5">
-                                {refs.slice(0, 2).map((ev) => (
-                                  <button
+                                {refs.slice(0, 3).map((ev) => (
+                                  <SourceChipWithHover
                                     key={ev.id}
-                                    type="button"
-                                    onClick={() => onSelectEvidence(ev)}
-                                    className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-medium text-[#0066FF] transition hover:bg-[#0066FF] hover:text-white"
-                                  >
-                                    <span>@{ev.authorName}</span>
-                                    {ev.isHiddenGem && <span>· 低赞好答</span>}
-                                    <ArrowUpRight className="h-3 w-3" />
-                                  </button>
+                                    evidence={ev}
+                                    align="right"
+                                    onOpenDrawer={(target) =>
+                                      onSelectEvidence(target)
+                                    }
+                                  />
                                 ))}
                               </div>
                             )}

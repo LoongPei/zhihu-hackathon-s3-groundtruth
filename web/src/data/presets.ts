@@ -30,6 +30,8 @@ export const PRESET_ENTRIES: PresetEntry[] = [
       inputRaw:
         "网上都在说：SGLang 靠 RadixAttention 在所有推理场景下吞吐量都碾压 vLLM 3-5 倍，而且零配置就能稳定跑生产环境，新项目直接无脑上 SGLang 取代 vLLM 就对了。",
       topicTitle: "SGLang vs vLLM 生产部署实测",
+      verdictHeadline: "SGLang 仅在多轮场景更快，远非全场景碾压或零配置",
+      overallVerdict: "conditional",
       generatedAt: "2026-12-01T07:00:00.000Z",
       executiveVerdict:
         "多轮对话和 Agent 场景下 SGLang 确实快不少，但「全场景快 3–5 倍」和「零配置直接上生产」都不符合知乎一线实测。随机短请求多或小团队求稳时，vLLM 更省心。",
@@ -316,6 +318,8 @@ export const PRESET_ENTRIES: PresetEntry[] = [
       inputRaw:
         "社交平台都在推港深双城通勤：在香港拿高薪低税，住深圳福田/南山享受大房子和低物价，每天过关只要半小时，而且长期坚持毫无压力，性价比直接拉满。",
       topicTitle: "港深双城通勤实测核对",
+      verdictHeadline: "港深通勤能省房租，但「半小时过关」与实测不符",
+      overallVerdict: "conditional",
       generatedAt: "2026-12-01T07:00:00.000Z",
       executiveVerdict:
         "房租和餐饮差价是真的，但「每天过关只要半小时」漏算了排队、安检和换乘。只有在科学园、沙田等东铁沿线上班且作息弹性时才划算，港岛加班岗很容易半年内搬回香港。",
@@ -551,6 +555,8 @@ export const PRESET_ENTRIES: PresetEntry[] = [
       inputRaw:
         "电商页面宣传：新款 15kg 旗舰洗烘一体机一步到位，全家床品四件套一次洗烘即穿，自带水冲自洁终身免清理毛絮，完全没必要买分体洗烘套装。",
       topicTitle: "15kg 洗烘一体机卖点核对",
+      verdictHeadline: "一体机只赢在省空间，大容量直烘与免清毛絮多翻车",
+      overallVerdict: "debunked",
       generatedAt: "2026-12-01T07:00:00.000Z",
       executiveVerdict:
         "省空间是它最实在的优点，但「15kg 一次洗烘」和「终身免清毛絮」在知乎拆机和长测里翻车最多。只要阳台放得下两台，分体洗烘套装体验和效率明显更好。",

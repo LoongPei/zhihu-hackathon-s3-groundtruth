@@ -32,6 +32,10 @@ interface Stage1Plan {
 }
 
 interface Stage3AuditOutput {
+  /** Direct one-sentence verdict displayed as the big headline */
+  verdictHeadline?: string;
+  /** Explicit overall truth verdict on the user's original question/claim */
+  overallVerdict?: VerdictType;
   executiveVerdict: string;
   /** Evidence-driven condition axes: only extracted from real retrieved evidence when genuine trade-offs exist */
   flipAxes?: FlipAxis[];
@@ -159,11 +163,17 @@ async function runStage1Plan(
 铁律：
 1. 只核验用户划选的那一句话本身，绝不能发散去评价原问题里的其他话题！
 2. 如果这句话只包含一个核心事实，就只输出 1 条 claim；如果包含前后对比的两层事实（如“深圳能租两居，香港只能租单间”），最多拆成 2 条原子 claim。绝对不要硬凑第 3 条！
-3. 不要猜测用户条件维度（条件维度留到查完真实知乎实测后再由证据决定）。
+3. 【极性铁律】claim 必须写成「被检验的那句原话本身的正向断言」，绝不能把“网上传闻很火”或“官方已辟谣不属实”写成 claim！
+4. 不要猜测用户条件维度（条件维度留到查完真实知乎实测后再由证据决定）。
 只输出一个合法 JSON 对象，不要包含 Markdown 代码块。`
       : `你是「真尺 · GroundTruth」的核对规划器。
-把用户输入的宣传文案、产品卖点或问题，拆成 2-4 条忠于原意的具体待核对说法，并规划知乎和全网搜索词。
-不要提前猜测用户条件维度（条件维度留到检索完真实知乎实测后再由证据归纳）。
+把用户输入的传闻、疑问、宣传文案或产品卖点，拆成 1-3 条忠于原意的具体待核对断言，并规划知乎和站外交叉验证搜索词。
+【极性铁律（严禁违背）】：
+- 无论你事先是否知道某个传闻是谣言，拆出来的每条 claim 都必须是「待检验的原传闻 / 原宣传本身的正向断言」！
+- 举例：用户问「腾讯真的要裁员50%吗？」，正确拆法是 c1:「腾讯计划大规模裁员50%」、c2:「网传“50%”指裁员比例而非内部业务调整」；
+- 严禁把「网传腾讯裁员50%在社交媒体传播」「腾讯公关回应裁员不属实」「50%其实是海军陆军比喻」这类“元事实”或“辟谣结果”写成待核对 claim（否则后续会把辟谣判成“实测成立”，导致页面把谣言显示成绿灯成立！）。
+- 如果用户只是问一个单一事实/传闻，拆 1-2 条核心断言即可，不要硬凑无意义的废话条目。
+- 不要提前猜测用户条件维度。
 用词平实克制，只输出一个合法 JSON 对象，不要包含 Markdown 代码块。`;
 
   const userPrompt =
@@ -180,10 +190,10 @@ ${inputRaw.slice(0, 400)}
 {
   "topicTitle": "用 8-18 字概括这句话在核对什么",
   "claims": [
-    {"id": "c1", "claimText": "严格忠于划选句的核心待核对说法（1-2 条即可，不要跑题）", "sourceSpan": "划选句中对应的原文片段"}
+    {"id": "c1", "claimText": "严格忠于划选句的正向待核对断言（1-2 条即可，不要跑题，不要写辟谣结果）", "sourceSpan": "划选句中对应的原文片段"}
   ],
   "zhihuQueries": ["紧扣这句话核心事实的知乎搜索词1（<=20字）", "紧扣这句话实测/价格/反例的知乎搜索词2（<=20字）"],
-  "globalQueries": ["紧扣这句话客观数据/官方行情的全网搜索词（<=20字）"]
+  "globalQueries": ["紧扣这句话官方公告/客观数据的站外交叉验证搜索词（<=20字）"]
 }`
       : `【用户输入】
 """
@@ -192,12 +202,12 @@ ${inputRaw.slice(0, 1200)}
 
 请严格返回如下 JSON：
 {
-  "topicTitle": "10-22 字核对主题名",
+  "topicTitle": "8-20 字概括用户想核对的问题/传闻（仅陈述主题，不写结论）",
   "claims": [
-    {"id": "c1", "claimText": "2-4 条具体、忠于输入的可核对说法", "sourceSpan": "若输入为文案，填原文连续片段（6-32字），否则空串"}
+    {"id": "c1", "claimText": "1-3 条具体、正向陈述原传闻/原宣传的待核对断言（严禁写“官方已辟谣”或“网上流传很广”）", "sourceSpan": "若输入为文案，填原文连续片段（6-32字），否则空串"}
   ],
-  "zhihuQueries": ["知乎搜索词1（挖掘实测/踩坑/具体数据，<=22字）", "知乎搜索词2（挖掘对比/劝退/长期复盘，<=22字）"],
-  "globalQueries": ["全网搜索词（官方参数/公开基准，<=22字）"]
+  "zhihuQueries": ["知乎搜索词1（挖掘实测/一线经历/澄清分析，<=22字）", "知乎搜索词2（挖掘反例/踩坑/辟谣细节，<=22字）"],
+  "globalQueries": ["站外交叉验证搜索词（官方回应/参数/权威报道，<=22字）"]
 }`;
 
   try {
@@ -211,8 +221,8 @@ ${inputRaw.slice(0, 1200)}
     const parsed = extractJsonObject<Partial<Stage1Plan>>(res.content);
     const fallback = buildFallbackPlan(inputRaw, scope, contextTitle);
 
-    const maxClaims = scope === "quote" ? 2 : 4;
-    const minClaims = scope === "quote" ? 1 : 2;
+    const maxClaims = scope === "quote" ? 2 : 3;
+    const minClaims = 1;
 
     const claims =
       Array.isArray(parsed.claims) && parsed.claims.length >= minClaims
@@ -417,7 +427,11 @@ function curateRawItems(
 
   zhihuCandidates.sort((a, b) => scoreZhihu(b) - scoreZhihu(a));
   const selectedZhihu = zhihuCandidates.slice(0, 10);
-  const selectedGlobal = globalCandidates.slice(0, 6);
+  // Keep external web sources strictly as secondary cross-validation (max 4, preferring higher authority)
+  globalCandidates.sort(
+    (a, b) => Number(b.authorityLevel || 0) - Number(a.authorityLevel || 0)
+  );
+  const selectedGlobal = globalCandidates.slice(0, 4);
 
   selectedZhihu
     .filter((e) => Boolean(e.hiddenGemReason))
@@ -554,36 +568,44 @@ async function runStage3Audit(
   }
 
   const systemPrompt = `你是「真尺 · GroundTruth」的实测核对员。
-只依据下面提供的真实知乎一线回答和站外资料，逐条核对每条说法是否成立。
+定位原则：**以知乎一线实测（Z开头）为核心依据，以站外官方口径/权威报道（G开头）作为交叉验证**。
+只依据下面提供的真实资料，逐条核对用户原问题/原传闻/原宣传是否属实。
+
 铁律：
-1. 只能引用给定的来源 ID（如 "Z1"、"G2"），严禁编造任何未给出的事实或数字。
+1. 只能引用给定的来源 ID（如 "Z1"、"G1"），优先挂载知乎来源（Z），需要对照官方回应或规格时再补充站外来源（G），严禁编造任何未给出的事实或数字。
 2. 证据不够就如实标为 "insufficient"。
-3. verdict 只能取："supported"（实测成立）、"conditional"（有前提条件）、"debunked"（与实测不符）、"outdated"（信息过时）、"insufficient"（样本不足）。
-4. 【最关键——证据反推条件维度 flipAxes】：
-   - 不要凭空乱猜条件维度！只有当上方知乎实测原文里「明确指出了导致结论反转的具体前提变量」（如地段/币种/流量模式/空间大小/预算）时，才提炼出 1–2 个最核心的 flipAxes（每维 2 个简洁选项）。
-   - 如果所核对的说法本身没有明确的条件分歧（比如在所有常见条件下都成立，或都不成立），flipAxes 必须返回空数组 []！
-   - 每个 flipAxis 的 defaultOptionId 必须代表「最常见/普通用户基准场景」，且该默认场景的结论就是 claim.verdict 本身；绝对不要给 defaultOptionId 写 conditionOverrides！conditionOverrides 只能写「非默认档位」且 newVerdict 必须和 claim.verdict 不同！
-5. 语言平实具体，像真人写实测笔记，不要堆砌破折号和套话。
-6. 只输出一个合法 JSON 对象，不要加 Markdown 代码块。`;
+3. verdict 与 overallVerdict 只能取："supported"（实测成立）、"conditional"（有前提条件）、"debunked"（与实测/事实不符）、"outdated"（信息过时）、"insufficient"（样本不足）。
+4. 【极性铁律与一句话大标题 verdictHeadline】：
+   - verdictHeadline 是展示在页面最顶部的一句话直接结论（10-26字），必须直接回答真假，绝不能写成含糊的“XX传闻核实”！
+     例：用户问「腾讯真的要裁员50%吗」→ verdictHeadline 应为「腾讯裁员50%属谣言，系业务调配比喻被误读」，overallVerdict 必须为 "debunked"！
+   - overallVerdict 和各条 claim.verdict 判断的是「用户问的原传闻/原宣传本身是不是真的」，绝不是判断「官方辟谣是不是真的」；如果原传闻不属实或已辟谣，必须给 "debunked"！
+5. 【证据反推条件维度 flipAxes】：
+   - 如果是已被明确辟谣的纯谣言或单一客观事实（不存在因用户处境不同而结论翻转的情况），flipAxes 必须返回空数组 []！严禁硬造“传闻版本”“消息来源”这类假切换开关！
+   - 只有当知乎实测里「明确指出了导致结论反转的用户自身前提变量」（如地段/预算/流量模式/空间大小/使用频率）时，才提炼 1–2 个 flipAxes（每维 2 个简洁选项）。
+   - defaultOptionId 必须代表最常见基准场景，严禁给 defaultOptionId 写 conditionOverrides；conditionOverrides 只能写非默认选项且 newVerdict 必须与 claim.verdict 不同。
+6. 语言平实具体，像真人写实测笔记，不要堆砌破折号和套话。
+7. 只输出一个合法 JSON 对象，不要加 Markdown 代码块。`;
 
   const userPrompt = `${
     contextTitle ? `【上下文背景（仅参考，不要偏离待核对说法）】\n${contextTitle}\n\n` : ""
-  }【待核对原始文本】
+  }【用户原始输入】
 ${inputRaw.slice(0, 600)}
 
-【已确定的核对条目（共 ${plan.claims.length} 条，严格一一对应）】
+【待核对的核心断言（共 ${plan.claims.length} 条，严格一一对应）】
 ${JSON.stringify(plan.claims)}
 
-【本次真实检索到的双源证据池（G开头=站外，Z开头=知乎）】
+【本次真实检索到的来源池（Z开头=知乎社区为主，G开头=站外交叉验证）】
 ${JSON.stringify(allEvList)}
 
 请输出严格 JSON：
 {
-  "executiveVerdict": "用 1-2 句平实具体的话给出整体判断。",
+  "verdictHeadline": "10-26字的一句话明确结论，直接给答案（如「腾讯裁员50%属谣言，系对业务调整比喻的误读」；严禁写「XX传闻核实」）",
+  "overallVerdict": "supported | conditional | debunked | outdated | insufficient（针对用户原问题/原传闻本身的最终裁决）",
+  "executiveVerdict": "用 1-2 句平实具体的话解释结论依据与关键事实。",
   "flipAxes": [
     {
       "id": "简洁英文id",
-      "label": "4-6字中文维度名（必须直接来自上方证据提到的真实分歧点；若无明确条件分歧，整个 flipAxes 返回 []）",
+      "label": "4-6字中文维度名（必须是用户自身处境变量且来自证据；纯谣言/事实辟谣直接返回 []）",
       "defaultOptionId": "opt_default",
       "options": [
         {"id": "opt_default", "label": "最常见基准情况（<=8字）", "description": "简短说明"},
@@ -594,12 +616,12 @@ ${JSON.stringify(allEvList)}
   "claims": [
     {
       "id": "必须严格对应上方 claims 的 id",
-      "globalStance": "网上的常见说法或常规理解（30-70字）",
-      "zhihuReality": "知乎一线答主实测到底怎么说，尽量带具体数字或地段/条件细节（50-110字）",
+      "globalStance": "网上传闻/主流宣传是怎么说的（30-70字）",
+      "zhihuReality": "知乎答主实测/一线拆解以及官方交叉验证到底怎么说（50-110字）",
       "verdict": "supported | conditional | debunked | outdated | insufficient",
       "confidence": "high | medium | low",
-      "keyNuance": "一句话点清最关键的前提或误差（18-42字）",
-      "evidenceIds": ["Z1", "G1"],
+      "keyNuance": "一句话点清真相或关键前提（18-42字）",
+      "evidenceIds": ["Z1", "Z2", "G1"],
       "conditionOverrides": [
         {
           "axisId": "必须来自上方 flipAxes[].id",
@@ -612,13 +634,13 @@ ${JSON.stringify(allEvList)}
     }
   ],
   "hiddenGems": [
-    {"id": "Z3", "reason": "简短说明这条低赞回答为什么值得看（18-35字）"}
+    {"id": "Z3", "reason": "简短说明这条低赞知乎回答为什么值得看（18-35字）"}
   ]
 }
 ${
   scope === "quote"
     ? "注意：本次为单句划词核验，请紧扣划选句本身判断，flipAxes 最多 1-2 个，若无真实条件反转请直接返回 []。"
-    : "注意：flipAxes 最多 2 个，必须真正能从上方知乎实测里找到依据，没有就返回 []。"
+    : "注意：flipAxes 最多 2 个，必须真正是影响用户决策的自身条件且有证据支撑；如果是事实辟谣/无条件分歧，请直接返回 []。"
 }`;
 
   try {
@@ -829,6 +851,11 @@ export async function runVerifyPipeline(
     const matched = audit.claims?.find((c) => c.id === planned.id);
     const validEvidenceIds = (matched?.evidenceIds || [])
       .filter((id) => Boolean(pool.evidences[id]))
+      .sort((a, b) => {
+        const aIsZhihu = pool.evidences[a]?.source === "zhihu" ? 0 : 1;
+        const bIsZhihu = pool.evidences[b]?.source === "zhihu" ? 0 : 1;
+        return aIsZhihu - bIsZhihu;
+      })
       .slice(0, 5);
 
     const baseVerdict = sanitizeVerdict(matched?.verdict);
@@ -887,17 +914,40 @@ export async function runVerifyPipeline(
     (e) => e.isHiddenGem
   ).length;
 
+  const executiveVerdict =
+    audit.executiveVerdict?.trim() ||
+    "已完成全网资料与知乎一线实测核对，点击来源可查看原回答。";
+
+  const rawHeadline = audit.verdictHeadline?.trim();
+  const verdictHeadline =
+    rawHeadline && rawHeadline.length >= 4 ? rawHeadline : plan.topicTitle;
+
+  let overallVerdict: VerdictType | undefined =
+    audit.overallVerdict && VALID_VERDICTS.has(audit.overallVerdict)
+      ? audit.overallVerdict
+      : undefined;
+
+  // Polarity Guard: if headline/summary explicitly debunks a rumor as false, never let overallVerdict stay "supported"
+  const debunkPhraseRe =
+    /(?:^|[\s，。：「])(?:这是谣言|属谣言|纯属谣言|不属实|完全不属实|并不属实|系谣言|假消息|假的|已辟谣)/;
+  if (
+    (!overallVerdict || overallVerdict === "supported") &&
+    (debunkPhraseRe.test(verdictHeadline) || debunkPhraseRe.test(executiveVerdict))
+  ) {
+    overallVerdict = "debunked";
+  }
+
   const report: VerifyReport = {
     id: `rep_${cacheKey}_${Date.now().toString(36)}`,
     mode: "live",
     cached: false,
     inputRaw: normalizedInput,
     topicTitle: plan.topicTitle,
+    verdictHeadline,
+    overallVerdict,
     generatedAt: new Date().toISOString(),
     latencyMs: Date.now() - startedAt,
-    executiveVerdict:
-      audit.executiveVerdict?.trim() ||
-      "已完成全网资料与知乎一线实测核对，点击来源可查看原回答。",
+    executiveVerdict,
     funnel: {
       ...pool.funnel,
       hiddenGemsFound: hiddenGemsFinal,

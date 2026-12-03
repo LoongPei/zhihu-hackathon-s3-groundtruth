@@ -76,6 +76,10 @@ export interface VerifyReport {
   cached?: boolean;
   inputRaw: string;
   topicTitle: string;
+  /** Direct one-sentence conclusion displayed as the main H1 headline */
+  verdictHeadline?: string;
+  /** Explicit overall truth verdict for the user's original proposition/question */
+  overallVerdict?: VerdictType;
   generatedAt: string;
   latencyMs?: number;
   executiveVerdict: string;

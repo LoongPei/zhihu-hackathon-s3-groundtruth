@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowUp,
-  ArrowUpRight,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -14,7 +13,6 @@ import {
   FileDown,
   LogIn,
   LogOut,
-  MessageSquareWarning,
   RefreshCw,
   RotateCcw,
   ShoppingBag,
@@ -25,6 +23,10 @@ import { EvidenceDrawer } from "@/components/EvidenceDrawer";
 import { ExportMarkdownModal } from "@/components/ExportMarkdownModal";
 import { GroundTruthMark } from "@/components/GroundTruthMark";
 import { HotTopicsBar } from "@/components/HotTopicsBar";
+import {
+  SourceChipWithHover,
+  SourceRowWithHover,
+} from "@/components/SourceHoverCard";
 import { VerdictGauge } from "@/components/VerdictGauge";
 import { ZhihuEmbedDemo } from "@/components/ZhihuEmbedDemo";
 import {
@@ -547,7 +549,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
             </div>
           )}
 
-          {/* HERO VERDICT CARD: Gauge + 1-line Takeaway + Interactive Condition Pills */}
+          {/* HERO VERDICT CARD: One-Sentence Verdict Headline + Gauge + Interactive Condition Pills */}
           <section className="apple-surface rounded-[28px] p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#86868B]">
               {activeReport.mode === "live" ? (
@@ -560,11 +562,13 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                 </span>
               )}
               <span>·</span>
-              <span>参考 {activeReport.funnel.retainedEvidence} 条原文</span>
+              <span className="truncate">
+                核验话题：{activeReport.topicTitle}
+              </span>
             </div>
 
-            <h1 className="mt-2 text-2xl font-bold tracking-[-0.02em] text-[#1D1D1F] sm:text-[28px]">
-              {activeReport.topicTitle}
+            <h1 className="mt-2.5 text-2xl font-bold leading-snug tracking-[-0.02em] text-[#1D1D1F] sm:text-[28px]">
+              {activeReport.verdictHeadline || activeReport.topicTitle}
             </h1>
 
             {/* Animated Red-Amber-Green Gauge */}
@@ -572,6 +576,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
               <VerdictGauge
                 evaluatedClaims={evaluatedClaims}
                 flippedCount={flippedCount}
+                baseOverallVerdict={activeReport.overallVerdict}
               />
             </div>
 
@@ -645,45 +650,53 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
 
           {/* VISUAL CLAIM CARDS + FOCUSED DETAIL (Low text density) */}
           <section className="space-y-3">
-            {/* Horizontal Claim Selector Pills */}
-            <div className="grid gap-3 sm:grid-cols-3">
-              {evaluatedClaims.map((item, idx) => {
-                const meta = VERDICT_META[item.effectiveVerdict];
-                const isSelected = idx === activeClaimIndex;
-                return (
-                  <button
-                    key={item.claim.id}
-                    type="button"
-                    onClick={() => setActiveClaimId(item.claim.id)}
-                    className={`flex flex-col justify-between rounded-[20px] p-4 text-left transition ${
-                      isSelected
-                        ? "bg-white shadow-[0_6px_24px_rgba(0,0,0,0.06)] ring-2 ring-[#1D1D1F]"
-                        : "bg-white/75 ring-1 ring-black/[0.05] hover:bg-white"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${meta.pillClass}`}
-                      >
+            {/* Horizontal Claim Selector Pills (only show selector bar when >= 2 claims) */}
+            {evaluatedClaims.length > 1 && (
+              <div
+                className={`grid gap-3 ${
+                  evaluatedClaims.length === 2
+                    ? "sm:grid-cols-2"
+                    : "sm:grid-cols-3"
+                }`}
+              >
+                {evaluatedClaims.map((item, idx) => {
+                  const meta = VERDICT_META[item.effectiveVerdict];
+                  const isSelected = idx === activeClaimIndex;
+                  return (
+                    <button
+                      key={item.claim.id}
+                      type="button"
+                      onClick={() => setActiveClaimId(item.claim.id)}
+                      className={`flex flex-col justify-between rounded-[20px] p-4 text-left transition ${
+                        isSelected
+                          ? "bg-white shadow-[0_6px_24px_rgba(0,0,0,0.06)] ring-2 ring-[#1D1D1F]"
+                          : "bg-white/75 ring-1 ring-black/[0.05] hover:bg-white"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
                         <span
-                          className="h-1.5 w-1.5 rounded-full"
-                          style={{ backgroundColor: meta.hex }}
-                        />
-                        {meta.label}
-                      </span>
-                      {item.flipped && (
-                        <span className="text-[11px] font-semibold text-[#0066FF]">
-                          已反转
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${meta.pillClass}`}
+                        >
+                          <span
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{ backgroundColor: meta.hex }}
+                          />
+                          {meta.label}
                         </span>
-                      )}
-                    </div>
-                    <p className="mt-2.5 line-clamp-2 text-xs font-semibold leading-relaxed text-[#1D1D1F]">
-                      {item.claim.claimText}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
+                        {item.flipped && (
+                          <span className="text-[11px] font-semibold text-[#0066FF]">
+                            已反转
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-2.5 line-clamp-2 text-xs font-semibold leading-relaxed text-[#1D1D1F]">
+                        {item.claim.claimText}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Single Active Claim Detail Card */}
             {activeItem && (
@@ -713,7 +726,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                   </div>
                   <div className="rounded-2xl bg-[#EFF6FF]/70 p-4">
                     <div className="mb-1 text-xs font-semibold text-[#0066FF]">
-                      知乎实测
+                      知乎实测与核查
                     </div>
                     <p className="text-sm leading-relaxed text-[#1D1D1F]">
                       {activeItem.claim.zhihuReality}
@@ -736,34 +749,21 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                     activeItem.claim.keyNuance}
                 </div>
 
-                {/* Direct Source Chips */}
+                {/* Direct Source Chips with Hover Preview */}
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-[#86868B]">实测出处：</span>
-                  {activeItem.claim.evidenceIds.map((evId) => {
+                  <span className="text-xs text-[#86868B]">
+                    实测出处（悬停预览）：
+                  </span>
+                  {activeItem.claim.evidenceIds.map((evId, evIdx) => {
                     const ev = activeReport.evidences[evId];
                     if (!ev) return null;
                     return (
-                      <button
+                      <SourceChipWithHover
                         key={evId}
-                        type="button"
-                        onClick={() => setSelectedEvidence(ev)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F5F7] px-3 py-1 text-xs font-medium text-[#1D1D1F] transition hover:bg-[#EFF6FF] hover:text-[#0066FF]"
-                      >
-                        <span>@{ev.authorName}</span>
-                        {ev.voteUpCount !== undefined && (
-                          <span className="text-[#86868B]">
-                            {ev.voteUpCount}赞
-                          </span>
-                        )}
-                        {ev.isHiddenGem && (
-                          <span className="rounded-full bg-[#0066FF] px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                            低赞好答
-                          </span>
-                        )}
-                        {ev.commentCounterpoint && (
-                          <MessageSquareWarning className="h-3 w-3 text-[#D97706]" />
-                        )}
-                      </button>
+                        evidence={ev}
+                        align={evIdx === 0 ? "left" : "center"}
+                        onOpenDrawer={(target) => setSelectedEvidence(target)}
+                      />
                     );
                   })}
                 </div>
@@ -771,66 +771,91 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
             )}
           </section>
 
-          {/* Quiet Collapsible Sources Footer (Hides all process noise by default) */}
-          <section className="rounded-2xl bg-white/75 ring-1 ring-black/[0.05]">
-            <button
-              type="button"
-              onClick={() => setSourcesExpanded((v) => !v)}
-              className="flex w-full items-center justify-between px-5 py-3.5 text-xs text-[#6E6E73] transition hover:text-[#1D1D1F]"
-            >
-              <span>
-                基于 {activeReport.funnel.retainedEvidence} 条知乎与全网原文
-                {activeReport.funnel.hiddenGemsFound > 0
-                  ? `（含 ${activeReport.funnel.hiddenGemsFound} 条被埋没的低赞好答）`
-                  : ""}
-              </span>
-              <span className="inline-flex items-center gap-1 font-medium text-[#1D1D1F]">
-                {sourcesExpanded ? "收起来源" : "查看原文来源"}
-                {sourcesExpanded ? (
-                  <ChevronUp className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                )}
-              </span>
-            </button>
+          {/* Quiet Collapsible Sources Footer with Hover Preview Cards (Zhihu Primary + Web Cross-Validation) */}
+          {(() => {
+            const allEv = Object.values(activeReport.evidences);
+            const zhihuEv = allEv.filter((e) => e.source === "zhihu");
+            const globalEv = allEv.filter((e) => e.source === "global");
+            return (
+              <section className="rounded-2xl bg-white/75 ring-1 ring-black/[0.05]">
+                <button
+                  type="button"
+                  onClick={() => setSourcesExpanded((v) => !v)}
+                  className="flex w-full items-center justify-between px-5 py-3.5 text-xs text-[#6E6E73] transition hover:text-[#1D1D1F]"
+                >
+                  <span>
+                    以知乎为主（{zhihuEv.length} 条实测
+                    {activeReport.funnel.hiddenGemsFound > 0
+                      ? `，含 ${activeReport.funnel.hiddenGemsFound} 条低赞好答`
+                      : ""}
+                    ）
+                    {globalEv.length > 0
+                      ? ` + 站外交叉验证 ${globalEv.length} 条`
+                      : ""}
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-medium text-[#1D1D1F]">
+                    {sourcesExpanded ? "收起来源" : "查看原文来源"}
+                    {sourcesExpanded ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </span>
+                </button>
 
-            {sourcesExpanded && (
-              <div className="grid gap-2.5 border-t border-black/[0.06] p-4 sm:grid-cols-2">
-                {Object.values(activeReport.evidences).map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="flex items-center justify-between gap-3 rounded-xl bg-[#F5F5F7]/70 px-3.5 py-2.5 text-xs"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedEvidence(ev)}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <div className="truncate font-semibold text-[#1D1D1F] hover:text-[#0066FF]">
-                        {ev.title}
+                {sourcesExpanded && (
+                  <div className="space-y-4 border-t border-black/[0.06] p-4">
+                    <div className="text-[11px] text-[#86868B]">
+                      鼠标悬停任意来源可先预览完整标题与正文摘录，再决定是否跳转原帖。
+                    </div>
+
+                    {zhihuEv.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-[#0066FF]">
+                          <span>知乎一线实测（主要依据 · {zhihuEv.length} 条）</span>
+                        </div>
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                          {zhihuEv.map((ev, idx) => (
+                            <SourceRowWithHover
+                              key={ev.id}
+                              evidence={ev}
+                              align={idx % 2 === 0 ? "left" : "right"}
+                              onOpenDrawer={(target) =>
+                                setSelectedEvidence(target)
+                              }
+                            />
+                          ))}
+                        </div>
                       </div>
-                      <div className="mt-0.5 text-[11px] text-[#86868B]">
-                        @{ev.authorName}
-                        {ev.voteUpCount !== undefined
-                          ? ` · ${ev.voteUpCount} 赞`
-                          : ""}
-                        {ev.isHiddenGem ? " · 低赞好答" : ""}
+                    )}
+
+                    {globalEv.length > 0 && (
+                      <div className="space-y-2 border-t border-black/[0.05] pt-3">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-[#6E6E73]">
+                          <span>
+                            站外交叉验证（官方口径 / 公开报道参考 ·{" "}
+                            {globalEv.length} 条）
+                          </span>
+                        </div>
+                        <div className="grid gap-2.5 sm:grid-cols-2">
+                          {globalEv.map((ev, idx) => (
+                            <SourceRowWithHover
+                              key={ev.id}
+                              evidence={ev}
+                              align={idx % 2 === 0 ? "left" : "right"}
+                              onOpenDrawer={(target) =>
+                                setSelectedEvidence(target)
+                              }
+                            />
+                          ))}
+                        </div>
                       </div>
-                    </button>
-                    <a
-                      href={ev.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="shrink-0 rounded-full bg-white p-1.5 text-[#0066FF] ring-1 ring-black/[0.06] hover:bg-[#0066FF] hover:text-white"
-                      title="打开原文"
-                    >
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </a>
+                    )}
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
+                )}
+              </section>
+            );
+          })()}
         </main>
       )}
 
