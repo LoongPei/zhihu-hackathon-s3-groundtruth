@@ -49,7 +49,7 @@ function SourcePreviewPopover({
                   : "bg-[#F5F5F7] text-[#6E6E73]"
               }`}
             >
-              {evidence.source === "zhihu" ? "知乎实测" : "站外交叉验证"}
+              {evidence.source === "zhihu" ? "知乎" : "站外"}
             </span>
             {evidence.isHiddenGem && (
               <span className="inline-flex items-center gap-0.5 rounded-full bg-[#0066FF] px-2 py-0.5 font-semibold text-white">
@@ -119,7 +119,7 @@ function SourcePreviewPopover({
             className="inline-flex items-center gap-1 rounded-full bg-[#0066FF] px-3.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#0052CC]"
           >
             <span>
-              {evidence.source === "zhihu" ? "去知乎看原帖" : "打开站外原文"}
+              {evidence.source === "zhihu" ? "去知乎看原文" : "打开原网页"}
             </span>
             <ArrowUpRight className="h-3 w-3" />
           </a>
@@ -187,7 +187,7 @@ export function SourceRowWithHover({
                   : "bg-black/[0.06] text-[#6E6E73]"
               }`}
             >
-              {evidence.source === "zhihu" ? "知乎" : "交叉验证"}
+              {evidence.source === "zhihu" ? "知乎" : "站外"}
             </span>
             <span className="truncate font-semibold text-[#1D1D1F] hover:text-[#0066FF]">
               {evidence.title}
@@ -208,7 +208,7 @@ export function SourceRowWithHover({
           target="_blank"
           rel="noopener noreferrer"
           className="shrink-0 rounded-full bg-white p-1.5 text-[#0066FF] ring-1 ring-black/[0.06] transition hover:bg-[#0066FF] hover:text-white"
-          title={evidence.source === "zhihu" ? "去知乎看原帖" : "打开站外原文"}
+          title={evidence.source === "zhihu" ? "去知乎看原文" : "打开原网页"}
         >
           <ArrowUpRight className="h-3.5 w-3.5" />
         </a>
@@ -279,7 +279,7 @@ export function SourceChipWithHover({
       >
         <span>@{evidence.authorName}</span>
         {evidence.source === "global" && (
-          <span className="text-[10px] opacity-75">· 站外验证</span>
+          <span className="text-[10px] opacity-65">· 站外</span>
         )}
         {evidence.voteUpCount !== undefined && evidence.source === "zhihu" && (
           <span className="text-[11px] opacity-70">{evidence.voteUpCount}赞</span>

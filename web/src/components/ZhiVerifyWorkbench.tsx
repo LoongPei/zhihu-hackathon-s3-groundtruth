@@ -749,11 +749,9 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                     activeItem.claim.keyNuance}
                 </div>
 
-                {/* Direct Source Chips with Hover Preview */}
+                {/* Direct Source Chips */}
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-[#86868B]">
-                    实测出处（悬停预览）：
-                  </span>
+                  <span className="text-xs text-[#86868B]">参考出处：</span>
                   {activeItem.claim.evidenceIds.map((evId, evIdx) => {
                     const ev = activeReport.evidences[evId];
                     if (!ev) return null;
@@ -771,7 +769,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
             )}
           </section>
 
-          {/* Quiet Collapsible Sources Footer with Hover Preview Cards (Zhihu Primary + Web Cross-Validation) */}
+          {/* Quiet Collapsible Sources Footer */}
           {(() => {
             const allEv = Object.values(activeReport.evidences);
             const zhihuEv = allEv.filter((e) => e.source === "zhihu");
@@ -784,14 +782,11 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
                   className="flex w-full items-center justify-between px-5 py-3.5 text-xs text-[#6E6E73] transition hover:text-[#1D1D1F]"
                 >
                   <span>
-                    以知乎为主（{zhihuEv.length} 条实测
+                    知乎实测 {zhihuEv.length} 条
                     {activeReport.funnel.hiddenGemsFound > 0
-                      ? `，含 ${activeReport.funnel.hiddenGemsFound} 条低赞好答`
+                      ? `（含 ${activeReport.funnel.hiddenGemsFound} 条低赞好答）`
                       : ""}
-                    ）
-                    {globalEv.length > 0
-                      ? ` + 站外交叉验证 ${globalEv.length} 条`
-                      : ""}
+                    {globalEv.length > 0 ? ` · 站外参考 ${globalEv.length} 条` : ""}
                   </span>
                   <span className="inline-flex items-center gap-1 font-medium text-[#1D1D1F]">
                     {sourcesExpanded ? "收起来源" : "查看原文来源"}
@@ -805,14 +800,10 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
 
                 {sourcesExpanded && (
                   <div className="space-y-4 border-t border-black/[0.06] p-4">
-                    <div className="text-[11px] text-[#86868B]">
-                      鼠标悬停任意来源可先预览完整标题与正文摘录，再决定是否跳转原帖。
-                    </div>
-
                     {zhihuEv.length > 0 && (
                       <div className="space-y-2">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-[#0066FF]">
-                          <span>知乎一线实测（主要依据 · {zhihuEv.length} 条）</span>
+                        <div className="text-xs font-semibold text-[#0066FF]">
+                          知乎回答（{zhihuEv.length}）
                         </div>
                         <div className="grid gap-2.5 sm:grid-cols-2">
                           {zhihuEv.map((ev, idx) => (
@@ -831,11 +822,8 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
 
                     {globalEv.length > 0 && (
                       <div className="space-y-2 border-t border-black/[0.05] pt-3">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-[#6E6E73]">
-                          <span>
-                            站外交叉验证（官方口径 / 公开报道参考 ·{" "}
-                            {globalEv.length} 条）
-                          </span>
+                        <div className="text-xs font-semibold text-[#6E6E73]">
+                          站外参考（{globalEv.length}）
                         </div>
                         <div className="grid gap-2.5 sm:grid-cols-2">
                           {globalEv.map((ev, idx) => (
