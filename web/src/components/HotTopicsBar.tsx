@@ -16,7 +16,8 @@ const AUTO_ROTATE_MS = 8000;
 function cleanSummary(raw?: string): string {
   if (!raw) return "";
   return raw
-    .replace(/\[图片\]/g, "")
+    .replace(/\[(?:图片|视频)\]/g, "")
+    .replace(/https?:\/\/\S+/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
