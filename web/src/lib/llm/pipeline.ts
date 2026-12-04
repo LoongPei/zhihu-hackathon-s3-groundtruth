@@ -348,9 +348,15 @@ function curateRawItems(
       text.length >= 480 &&
       (authority === "4" || hasConcreteNumbers);
 
+    const rawAuthor = stripHtmlTags(item.AuthorName || "");
     const authorName =
-      (item.AuthorName || "").trim() ||
-      (actualSource === "zhihu" ? "知乎答主" : "站外来源");
+      rawAuthor && rawAuthor.length <= 24
+        ? rawAuthor
+        : rawAuthor
+        ? rawAuthor.slice(0, 18) + "…"
+        : actualSource === "zhihu"
+        ? "知乎答主"
+        : "站外来源";
 
     const ev: EvidenceItem = {
       id: "",
