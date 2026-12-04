@@ -837,7 +837,7 @@ export function ZhihuEmbedDemo({
               {commentOpen && (
                 <div className="space-y-2.5">
                   <textarea
-                    rows={4}
+                    rows={5}
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
                     className="w-full resize-none rounded-xl border border-black/[0.08] bg-white p-3 text-xs leading-relaxed text-[#1D1D1F] outline-none focus:border-[#0066FF]"
