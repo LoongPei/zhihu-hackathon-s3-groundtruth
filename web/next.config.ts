@@ -1,11 +1,17 @@
 import type { NextConfig } from "next";
 
+const extraDevOrigins = (process.env.DEV_ALLOWED_ORIGINS || "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
 const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
-  // Allow teammates on intranet IP to access Next.js dev server without cross-origin warnings
-  allowedDevOrigins: ["127.0.0.1", "localhost"],
+  allowedDevOrigins: Array.from(
+    new Set(["127.0.0.1", "localhost", ...extraDevOrigins])
+  ),
 };
 
 export default nextConfig;
