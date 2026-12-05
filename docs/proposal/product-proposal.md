@@ -8,7 +8,7 @@
 | 参赛赛道 | AI × 知识与探索 |
 | 队伍名称 | GroundTruth |
 | 团队成员 | 罗伯特·张三（队长）、今晚熬夜背书、早爬三米晚滑二的蜗牛 |
-| 线上体验地址 | 待补充 |
+| 线上体验地址 | https://tic3lj8ssfe1.aiworks.site （AI Works 项目页：https://www.zhihu.com/project/detail/270814） |
 | 代码仓库 | https://github.com/LoongPei/zhihu-hackathon-s3-groundtruth |
 | 演示视频 | 待补充 |
 | 运行与登录说明 | 浏览器打开即可使用，无需安装。核心核验功能免登录可用；通过知乎 OAuth 登录后，系统会在参考出处中标出用户已关注的答主。 |
