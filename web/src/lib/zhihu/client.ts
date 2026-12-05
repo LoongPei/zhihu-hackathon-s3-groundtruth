@@ -133,7 +133,8 @@ async function requestZhihuGet<T>(
 
 export async function searchZhihu(
   query: string,
-  count = 8
+  count = 8,
+  timeoutMs = 3800
 ): Promise<RawZhihuSearchItem[]> {
   const normalized = query.trim();
   if (!normalized) return [];
@@ -143,7 +144,9 @@ export async function searchZhihu(
 
   const data = await requestZhihuGet<{ Items?: RawZhihuSearchItem[] }>(
     "/api/v1/content/zhihu_search",
-    { Query: normalized, Count: Math.min(Math.max(count, 1), 10) }
+    { Query: normalized, Count: Math.min(Math.max(count, 1), 10) },
+    undefined,
+    timeoutMs
   );
   const items = Array.isArray(data?.Items) ? data.Items : [];
   searchCache.set(cacheKey, items, 15 * 60 * 1000);
@@ -152,7 +155,8 @@ export async function searchZhihu(
 
 export async function searchGlobal(
   query: string,
-  count = 12
+  count = 12,
+  timeoutMs = 3800
 ): Promise<RawZhihuSearchItem[]> {
   const normalized = query.trim();
   if (!normalized) return [];
@@ -166,7 +170,9 @@ export async function searchGlobal(
       Query: normalized,
       Count: Math.min(Math.max(count, 1), 20),
       SearchDB: "all",
-    }
+    },
+    undefined,
+    timeoutMs
   );
   const items = Array.isArray(data?.Items) ? data.Items : [];
   searchCache.set(cacheKey, items, 15 * 60 * 1000);
@@ -175,7 +181,8 @@ export async function searchGlobal(
 
 export async function fetchQuestionAnswers(
   questionUrl: string,
-  limit = 15
+  limit = 15,
+  timeoutMs = 3800
 ): Promise<RawQuestionAnswerItem[]> {
   const normalized = questionUrl.trim();
   if (!normalized) return [];
@@ -185,7 +192,9 @@ export async function fetchQuestionAnswers(
 
   const data = await requestZhihuGet<{ Items?: RawQuestionAnswerItem[] }>(
     "/api/v1/content/question_answers",
-    { QuestionUrl: normalized, Offset: 0, Limit: Math.min(Math.max(limit, 1), 30) }
+    { QuestionUrl: normalized, Offset: 0, Limit: Math.min(Math.max(limit, 1), 30) },
+    undefined,
+    timeoutMs
   );
   const items = Array.isArray(data?.Items) ? data.Items : [];
   searchCache.set(cacheKey, items, 15 * 60 * 1000);

@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { getAccessSecret } from "@/lib/zhihu/client";
 
 export interface ZhihuSessionUser {
   uid: string; // int64 lossless string
@@ -16,12 +17,14 @@ interface SessionRecord {
 }
 
 export const SESSION_COOKIE_NAME = "zhiverify_sid";
+export const OAUTH_INTENT_COOKIE_NAME = "zhiverify_oauth_intent";
 const STATE_TTL_MS = 10 * 60 * 1000;
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 
 const globalForAuth = globalThis as unknown as {
   __zhiVerifySessions?: Map<string, SessionRecord>;
   __zhiVerifyOAuthStates?: Map<string, number>;
+  __zhiVerifyEphemeralKey?: string;
 };
 
 if (!globalForAuth.__zhiVerifySessions) {
@@ -29,6 +32,9 @@ if (!globalForAuth.__zhiVerifySessions) {
 }
 if (!globalForAuth.__zhiVerifyOAuthStates) {
   globalForAuth.__zhiVerifyOAuthStates = new Map();
+}
+if (!globalForAuth.__zhiVerifyEphemeralKey) {
+  globalForAuth.__zhiVerifyEphemeralKey = crypto.randomBytes(32).toString("hex");
 }
 
 const sessions = globalForAuth.__zhiVerifySessions;
@@ -46,21 +52,79 @@ export function getOAuthConfig() {
   };
 }
 
-export function createOAuthState(): string {
-  const state = crypto.randomBytes(16).toString("hex");
-  oauthStates.set(state, Date.now() + STATE_TTL_MS);
-  // prune expired states
-  const now = Date.now();
-  for (const [k, exp] of oauthStates.entries()) {
-    if (exp < now) oauthStates.delete(k);
+function getSigningKey(): string {
+  const seed = getOAuthConfig().appKey || getAccessSecret();
+  if (seed.length >= 12) {
+    return crypto
+      .createHash("sha256")
+      .update(`zhiverify-session:${seed}`)
+      .digest("hex");
   }
-  return state;
+  return globalForAuth.__zhiVerifyEphemeralKey!;
 }
 
-export function consumeOAuthState(state: string | null): boolean {
-  if (!state) return false;
-  const exp = oauthStates.get(state);
-  oauthStates.delete(state);
+function signPayload(payloadB64: string): string {
+  return crypto
+    .createHmac("sha256", getSigningKey())
+    .update(payloadB64)
+    .digest("base64url");
+}
+
+function encodeSignedToken(obj: unknown): string {
+  const payloadB64 = Buffer.from(JSON.stringify(obj), "utf8").toString("base64url");
+  const sig = signPayload(payloadB64);
+  return `v1.${payloadB64}.${sig}`;
+}
+
+function decodeSignedToken<T>(token: string | undefined | null): T | null {
+  if (!token || !token.startsWith("v1.")) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  const [, payloadB64, sig] = parts;
+  const expected = signPayload(payloadB64);
+  try {
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const raw = Buffer.from(payloadB64, "base64url").toString("utf8");
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function createOAuthState(): { state: string; cookieValue: string } {
+  const state = crypto.randomBytes(16).toString("hex");
+  const exp = Date.now() + STATE_TTL_MS;
+  oauthStates.set(state, exp);
+  const now = Date.now();
+  for (const [k, expiry] of oauthStates.entries()) {
+    if (expiry < now) oauthStates.delete(k);
+  }
+  const cookieValue = encodeSignedToken({ state, exp });
+  return { state, cookieValue };
+}
+
+export function verifyOAuthState(
+  returnedState: string | null,
+  intentCookieValue: string | null
+): boolean {
+  // 1. Stateless signed cookie validation (works across serverless instances)
+  const decoded = decodeSignedToken<{ state?: string; exp?: number }>(
+    intentCookieValue
+  );
+  if (decoded?.state && typeof decoded.exp === "number" && decoded.exp >= Date.now()) {
+    // Also clean local map if present
+    oauthStates.delete(decoded.state);
+    if (!returnedState) return true;
+    return returnedState === decoded.state;
+  }
+
+  // 2. Fallback to in-memory state check (same-instance compatibility)
+  const candidate = returnedState || intentCookieValue;
+  if (!candidate) return false;
+  const exp = oauthStates.get(candidate);
+  oauthStates.delete(candidate);
   return Boolean(exp && exp >= Date.now());
 }
 
@@ -68,28 +132,66 @@ export function createSession(
   user: ZhihuSessionUser,
   accessToken: string
 ): string {
-  const sid = crypto.randomBytes(24).toString("hex");
-  sessions.set(sid, {
-    user,
-    accessToken,
-    expiresAt: Date.now() + SESSION_TTL_MS,
-  });
-  return sid;
+  const expiresAt = Date.now() + SESSION_TTL_MS;
+  // Compact signed cookie payload (never stores accessToken in cookie!)
+  const compactUser: ZhihuSessionUser = {
+    uid: user.uid,
+    hashId: user.hashId,
+    fullname: user.fullname.slice(0, 48),
+    headline: user.headline?.slice(0, 80),
+    avatarPath: user.avatarPath?.slice(0, 200),
+    followeeNames: (user.followeeNames || []).slice(0, 40),
+  };
+  const signedToken = encodeSignedToken({ u: compactUser, exp: expiresAt });
+
+  // Also cache in-memory for fast lookup if same instance handles follow-up requests
+  sessions.set(signedToken, { user: compactUser, accessToken, expiresAt });
+  return signedToken;
 }
 
 export function getSession(sid: string | undefined): SessionRecord | undefined {
   if (!sid) return undefined;
-  const rec = sessions.get(sid);
-  if (!rec) return undefined;
-  if (Date.now() > rec.expiresAt) {
-    sessions.delete(sid);
-    return undefined;
+  const mem = sessions.get(sid);
+  if (mem) {
+    if (Date.now() > mem.expiresAt) {
+      sessions.delete(sid);
+      return undefined;
+    }
+    return mem;
   }
-  return rec;
+
+  const decoded = decodeSignedToken<{ u?: ZhihuSessionUser; exp?: number }>(sid);
+  if (decoded?.u && typeof decoded.exp === "number" && decoded.exp >= Date.now()) {
+    return {
+      user: decoded.u,
+      accessToken: "",
+      expiresAt: decoded.exp,
+    };
+  }
+  return undefined;
 }
 
 export function deleteSession(sid: string | undefined): void {
   if (sid) sessions.delete(sid);
+}
+
+/**
+ * Resolve public request origin behind reverse proxies (CloudBase / Nginx / CDN).
+ */
+export function resolvePublicOrigin(request: Request, explicitBase?: string): string {
+  if (explicitBase && explicitBase.trim()) {
+    return explicitBase.trim().replace(/\/+$/, "");
+  }
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  const forwardedProto =
+    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  if (forwardedHost) {
+    return `${forwardedProto}://${forwardedHost}`.replace(/\/+$/, "");
+  }
+  return new URL(request.url).origin.replace(/\/+$/, "");
 }
 
 /**

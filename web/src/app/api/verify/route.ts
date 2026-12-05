@@ -56,6 +56,14 @@ export async function POST(request: Request) {
         }
       };
 
+      const heartbeat = setInterval(() => {
+        try {
+          controller.enqueue(encoder.encode(`: keepalive\n\n`));
+        } catch {
+          clearInterval(heartbeat);
+        }
+      }, 4000);
+
       try {
         await runVerifyPipeline(input, {
           scope,
@@ -77,6 +85,7 @@ export async function POST(request: Request) {
             : undefined;
         send({ type: "error", message, code });
       } finally {
+        clearInterval(heartbeat);
         try {
           controller.close();
         } catch {

@@ -25,13 +25,13 @@ import {
   VERDICT_META,
   type EvaluatedClaim,
 } from "@/lib/verdict";
+import { runProgressiveVerify } from "@/lib/verify-client";
 import type {
   EvidenceItem,
   FlipAxis,
   PresetEntry,
   VerdictType,
   VerifyReport,
-  VerifyStreamEvent,
 } from "@/lib/types";
 
 interface ZhihuEmbedDemoProps {
@@ -45,6 +45,7 @@ interface UserQuoteCheck {
   normalizedQuote: string;
   report: VerifyReport;
   selectedOptions: Record<string, string>;
+  flipsLoading?: boolean;
 }
 
 interface UnifiedCardItem {
@@ -390,60 +391,57 @@ export function ZhihuEmbedDemo({
 
     setLoadingQuote(quote);
     setIsLiveLoading(true);
+    const newId = `uq_${Date.now().toString(36)}`;
     try {
-      const resp = await fetch("/api/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          input: quote,
-          scope: "quote",
-          contextTitle: preset.zhihuAnswer.questionTitle,
-        }),
+      await runProgressiveVerify({
+        input: quote,
+        scope: "quote",
+        contextTitle: preset.zhihuAnswer.questionTitle,
         signal: controller.signal,
+        onBaseReport: (report, pendingFlips) => {
+          const newCheck: UserQuoteCheck = {
+            id: newId,
+            quote,
+            normalizedQuote: norm,
+            report,
+            selectedOptions: defaultOptions(report.flipAxes),
+            flipsLoading: pendingFlips,
+          };
+          setUserChecksByPreset((prev) => {
+            const list = (prev[preset.id] || []).filter(
+              (item) => item.normalizedQuote !== norm
+            );
+            return { ...prev, [preset.id]: [newCheck, ...list] };
+          });
+          setActiveUserCheckId(newId);
+          setFocusedCardId(`${newId}:${report.claims[0]?.id || "c1"}`);
+          setIsLiveLoading(false);
+          setLoadingQuote(null);
+        },
+        onFlipsReady: (completeReport) => {
+          setUserChecksByPreset((prev) => ({
+            ...prev,
+            [preset.id]: (prev[preset.id] || []).map((item) =>
+              item.id === newId
+                ? {
+                    ...item,
+                    report: completeReport,
+                    selectedOptions: defaultOptions(completeReport.flipAxes),
+                    flipsLoading: false,
+                  }
+                : item
+            ),
+          }));
+        },
+        onFlipsError: () => {
+          setUserChecksByPreset((prev) => ({
+            ...prev,
+            [preset.id]: (prev[preset.id] || []).map((item) =>
+              item.id === newId ? { ...item, flipsLoading: false } : item
+            ),
+          }));
+        },
       });
-
-      if (!resp.ok || !resp.body) {
-        const err = await resp.json().catch(() => ({}));
-        throw new Error(err?.error || "核验请求失败");
-      }
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const frames = buffer.split("\n\n");
-        buffer = frames.pop() || "";
-
-        for (const frame of frames) {
-          const line = frame.split("\n").find((l) => l.startsWith("data: "));
-          if (!line) continue;
-          const ev = JSON.parse(line.slice(6)) as VerifyStreamEvent;
-          if (ev.type === "report") {
-            const newId = `uq_${Date.now().toString(36)}`;
-            const newCheck: UserQuoteCheck = {
-              id: newId,
-              quote,
-              normalizedQuote: norm,
-              report: ev.report,
-              selectedOptions: defaultOptions(ev.report.flipAxes),
-            };
-            setUserChecksByPreset((prev) => {
-              const list = (prev[preset.id] || []).filter(
-                (item) => item.normalizedQuote !== norm
-              );
-              return { ...prev, [preset.id]: [newCheck, ...list] };
-            });
-            setActiveUserCheckId(newId);
-            setFocusedCardId(`${newId}:${ev.report.claims[0]?.id || "c1"}`);
-          } else if (ev.type === "error") {
-            setLiveError(ev.message);
-          }
-        }
-      }
     } catch (err) {
       if ((err as Error)?.name !== "AbortError") {
         setLiveError((err as Error)?.message || "实时核验暂不可用");
@@ -970,6 +968,13 @@ export function ZhihuEmbedDemo({
                 />
 
                 {/* Evidence-Driven Condition Switcher — ONLY shown when real evidence supports trade-offs */}
+                {activeUserCheck?.flipsLoading && activeFlipAxes.length === 0 && (
+                  <div className="flex items-center gap-2 rounded-2xl bg-[#F5F5F7] px-3.5 py-2.5 text-[11px] text-[#6E6E73]">
+                    <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#0066FF]" />
+                    <span>正在提炼前提反转条件…</span>
+                  </div>
+                )}
+
                 {activeFlipAxes.length > 0 && (
                   <div className="rounded-2xl bg-[#F5F5F7] p-3.5">
                     <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-[#6E6E73]">
@@ -985,7 +990,7 @@ export function ZhihuEmbedDemo({
                       )}
                     </div>
                     <div className="space-y-2">
-                      {activeFlipAxes.slice(0, 2).map((axis) => (
+                      {activeFlipAxes.slice(0, 3).map((axis) => (
                         <div
                           key={axis.id}
                           className="flex flex-wrap items-center gap-1.5"

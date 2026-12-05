@@ -35,6 +35,7 @@ import {
   evaluateClaimWithConditions,
   VERDICT_META,
 } from "@/lib/verdict";
+import { fetchReportFlips, runProgressiveVerify } from "@/lib/verify-client";
 import type {
   EvidenceItem,
   FlipAxis,
@@ -42,7 +43,6 @@ import type {
   PresetEntry,
   QuotaItem,
   VerifyReport,
-  VerifyStreamEvent,
 } from "@/lib/types";
 
 type AppTab = "standalone" | "zhihu_embed";
@@ -95,6 +95,10 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
 
   const [loadingHint, setLoadingHint] = useState("正在查知乎一线实测…");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [flipsStatus, setFlipsStatus] = useState<
+    "idle" | "loading" | "ready" | "error"
+  >("idle");
+  const [flipsErrorMsg, setFlipsErrorMsg] = useState<string | null>(null);
 
   const [hotList, setHotList] = useState<HotListItem[]>([]);
   const [quotaState, setQuotaState] = useState<QuotaState | null>(null);
@@ -140,12 +144,28 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
       const matched = presets.find((p) => p.id === demoId);
       if (matched) openPreset(matched);
     }
+    const authParam = params.get("auth");
+    if (authParam) {
+      if (authParam === "ok") {
+        setAuthTip("知乎账号已登录，参考出处中将自动标出你已关注的答主。");
+      } else if (authParam !== "unconfigured") {
+        setAuthTip("知乎登录未完成或授权已过期，你仍可免登录直接核验。");
+      }
+      setTimeout(() => setAuthTip(null), 5000);
+      params.delete("auth");
+      const cleanUrl = `${window.location.pathname}${
+        params.toString() ? `?${params.toString()}` : ""
+      }`;
+      window.history.replaceState({}, "", cleanUrl);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const goHome = () => {
     abortRef.current?.abort();
     setErrorMsg(null);
+    setFlipsStatus("idle");
+    setFlipsErrorMsg(null);
     setAppTab("standalone");
     setViewMode("home");
   };
@@ -153,6 +173,8 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
   const openPreset = (preset: PresetEntry) => {
     abortRef.current?.abort();
     setErrorMsg(null);
+    setFlipsStatus("ready");
+    setFlipsErrorMsg(null);
     setInput(preset.inputPrompt);
     setActiveReport(preset.report);
     setSelectedOptions(defaultOptionsFromAxes(preset.report.flipAxes));
@@ -160,6 +182,24 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
     setSourcesExpanded(false);
     setAppTab("standalone");
     setViewMode("result");
+  };
+
+  const retryFlipsOnly = async () => {
+    if (!activeReport || flipsStatus === "loading") return;
+    setFlipsStatus("loading");
+    setFlipsErrorMsg(null);
+    try {
+      const complete = await fetchReportFlips(activeReport, { scope: "full" });
+      setActiveReport(complete);
+      setSelectedOptions(defaultOptionsFromAxes(complete.flipAxes));
+      setFlipsStatus("ready");
+      refreshStatus();
+    } catch (err) {
+      setFlipsStatus("error");
+      setFlipsErrorMsg(
+        (err as Error)?.message || "提炼前提反转维度失败，请稍后重试"
+      );
+    }
   };
 
   const runLiveVerify = async (rawText?: string, bypassCache = false) => {
@@ -175,66 +215,50 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
 
     setInput(queryText);
     setErrorMsg(null);
+    setFlipsStatus("idle");
+    setFlipsErrorMsg(null);
     setAppTab("standalone");
     setViewMode("loading");
-    setLoadingHint("正在查知乎一线实测…");
+    setLoadingHint("正在拆解核心说法与反例检索词…");
+
+    let baseShown = false;
 
     try {
-      const resp = await fetch("/api/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ input: queryText, bypassCache }),
+      await runProgressiveVerify({
+        input: queryText,
+        scope: "full",
+        bypassCache,
         signal: controller.signal,
+        onProgress: (hint) => setLoadingHint(hint),
+        onBaseReport: (report, pendingFlips) => {
+          baseShown = true;
+          setActiveReport(report);
+          setSelectedOptions(defaultOptionsFromAxes(report.flipAxes));
+          setActiveClaimId(report.claims[0]?.id || null);
+          setSourcesExpanded(false);
+          setFlipsStatus(pendingFlips ? "loading" : "ready");
+          setFlipsErrorMsg(null);
+          setViewMode("result");
+          refreshStatus();
+        },
+        onFlipsReady: (completeReport) => {
+          setActiveReport(completeReport);
+          setSelectedOptions(defaultOptionsFromAxes(completeReport.flipAxes));
+          setFlipsStatus("ready");
+          setFlipsErrorMsg(null);
+          refreshStatus();
+        },
+        onFlipsError: (msg) => {
+          setFlipsStatus("error");
+          setFlipsErrorMsg(msg);
+        },
       });
-
-      if (!resp.ok || !resp.body) {
-        const errJson = await resp.json().catch(() => ({}));
-        throw new Error(errJson?.error || "核验请求失败");
-      }
-
-      const reader = resp.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let receivedReport = false;
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        const frames = buffer.split("\n\n");
-        buffer = frames.pop() || "";
-
-        for (const frame of frames) {
-          const line = frame.split("\n").find((l) => l.startsWith("data: "));
-          if (!line) continue;
-          const payload = JSON.parse(line.slice(6)) as VerifyStreamEvent;
-
-          if (payload.type === "stage") {
-            if (payload.stage === 2) setLoadingHint("正在对比全网说法与知乎实测…");
-            if (payload.stage === 3) setLoadingHint("马上整理好结论…");
-          } else if (payload.type === "report") {
-            receivedReport = true;
-            setActiveReport(payload.report);
-            setSelectedOptions(defaultOptionsFromAxes(payload.report.flipAxes));
-            setActiveClaimId(payload.report.claims[0]?.id || null);
-            setSourcesExpanded(false);
-            setViewMode("result");
-            refreshStatus();
-          } else if (payload.type === "error") {
-            setErrorMsg(payload.message);
-            setViewMode(activeReport ? "result" : "home");
-          }
-        }
-      }
-
-      if (!receivedReport) {
-        setViewMode(activeReport ? "result" : "home");
-      }
     } catch (err) {
       if ((err as Error)?.name !== "AbortError") {
         setErrorMsg((err as Error)?.message || "网络开了点小差，请再试一次。");
-        setViewMode(activeReport ? "result" : "home");
+        if (!baseShown) {
+          setViewMode(activeReport ? "result" : "home");
+        }
       }
     }
   };
@@ -272,7 +296,7 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
       window.location.href = "/api/auth/login";
     } else {
       setAuthTip(
-        "知乎 OAuth 将于 12 月 5 日赛事建项后接入，届时可标出你关注的答主。现在免登录即可直接用。"
+        "知乎 OAuth 登录将在正式域名上线后启用（届时可标出你关注的答主）。当前免登录即可完整使用全部实时核验功能。"
       );
       setTimeout(() => setAuthTip(null), 5000);
     }
@@ -549,6 +573,19 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
             </div>
           )}
 
+          {activeReport.quotaNotice && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E] ring-1 ring-[#F59E0B]/25">
+              <span>{activeReport.quotaNotice}</span>
+              <button
+                type="button"
+                onClick={() => runLiveVerify(activeReport.inputRaw, true)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1 font-semibold text-[#B45309] shadow-xs ring-1 ring-[#F59E0B]/30 transition hover:bg-[#FEF3C7]"
+              >
+                <RefreshCw className="h-3 w-3" /> 重新整理
+              </button>
+            </div>
+          )}
+
           {/* HERO VERDICT CARD: One-Sentence Verdict Headline + Gauge + Interactive Condition Pills */}
           <section className="apple-surface rounded-[28px] p-6 sm:p-8">
             <div className="flex flex-wrap items-center gap-2 text-xs text-[#86868B]">
@@ -585,7 +622,27 @@ export function ZhiVerifyWorkbench({ presets }: { presets: PresetEntry[] }) {
               {activeReport.executiveVerdict}
             </p>
 
-            {/* Interactive Condition Pills (Right inside the Hero Card) */}
+            {/* Interactive Condition Pills (Progressive Stage 4 or Preset) */}
+            {flipsStatus === "loading" && activeReport.flipAxes.length === 0 && (
+              <div className="mt-6 flex items-center gap-2.5 rounded-2xl bg-[#F5F5F7] px-4 py-3.5 text-xs text-[#6E6E73]">
+                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#0066FF]" />
+                <span>正在从知乎实测中提炼你的专属前提反转维度…</span>
+              </div>
+            )}
+
+            {flipsStatus === "error" && activeReport.flipAxes.length === 0 && (
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F5F5F7] px-4 py-3 text-xs text-[#6E6E73]">
+                <span>{flipsErrorMsg || "暂未加载前提反转维度"}</span>
+                <button
+                  type="button"
+                  onClick={retryFlipsOnly}
+                  className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 font-medium text-[#0066FF] shadow-xs ring-1 ring-black/[0.06] transition hover:bg-[#EFF6FF]"
+                >
+                  <RefreshCw className="h-3 w-3" /> 重试提炼前提
+                </button>
+              </div>
+            )}
+
             {activeReport.flipAxes.length > 0 && (
               <div className="mt-6 rounded-2xl bg-[#F5F5F7] p-4 sm:p-5">
                 <div className="mb-3 flex items-center justify-between">

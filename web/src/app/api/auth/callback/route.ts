@@ -2,11 +2,13 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { fetchAuthorizedFollowees } from "@/lib/zhihu/client";
 import {
-  consumeOAuthState,
   createSession,
   getOAuthConfig,
+  OAUTH_INTENT_COOKIE_NAME,
   parseZhihuUserLosslessly,
+  resolvePublicOrigin,
   SESSION_COOKIE_NAME,
+  verifyOAuthState,
 } from "@/lib/zhihu/oauth";
 
 export const runtime = "nodejs";
@@ -15,7 +17,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const cfg = getOAuthConfig();
   const url = new URL(request.url);
-  const appBase = (process.env.NEXT_PUBLIC_APP_URL || url.origin).replace(/\/+$/, "");
+  const appBase = resolvePublicOrigin(request, process.env.NEXT_PUBLIC_APP_URL);
 
   if (!cfg.configured) {
     return NextResponse.redirect(`${appBase}/?auth=unconfigured`);
@@ -26,19 +28,13 @@ export async function GET(request: Request) {
     url.searchParams.get("authorization_code") || url.searchParams.get("code");
   const returnedState = url.searchParams.get("state");
   const cookieStore = await cookies();
-  const intentCookie = cookieStore.get("zhiverify_oauth_intent")?.value || null;
+  const intentCookie = cookieStore.get(OAUTH_INTENT_COOKIE_NAME)?.value || null;
 
   if (!authCode) {
     return NextResponse.redirect(`${appBase}/?auth=missing_code`);
   }
 
-  // Validate state when echoed back, or fallback to HttpOnly login-intent cookie
-  const stateValid = returnedState
-    ? consumeOAuthState(returnedState) &&
-      (!intentCookie || intentCookie === returnedState)
-    : consumeOAuthState(intentCookie);
-
-  if (!stateValid) {
+  if (!verifyOAuthState(returnedState, intentCookie)) {
     return NextResponse.redirect(`${appBase}/?auth=invalid_state`);
   }
 
@@ -82,7 +78,7 @@ export async function GET(request: Request) {
 
     const sid = createSession(user, accessToken);
     const response = NextResponse.redirect(`${appBase}/?auth=ok`);
-    response.cookies.delete("zhiverify_oauth_intent");
+    response.cookies.delete(OAUTH_INTENT_COOKIE_NAME);
     response.cookies.set(SESSION_COOKIE_NAME, sid, {
       httpOnly: true,
       sameSite: "lax",

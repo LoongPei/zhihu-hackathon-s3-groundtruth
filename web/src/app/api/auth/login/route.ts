@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { createOAuthState, getOAuthConfig } from "@/lib/zhihu/oauth";
+import {
+  createOAuthState,
+  getOAuthConfig,
+  OAUTH_INTENT_COOKIE_NAME,
+} from "@/lib/zhihu/oauth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,13 +15,13 @@ export async function GET() {
       {
         configured: false,
         message:
-          "知乎 OAuth App ID / App Key 将在 12 月 5 日赛事页面建项后分配。当前无需登录即可完整体验实时双源核验功能。",
+          "当前预览环境暂未启用知乎 OAuth 登录，无需登录即可完整体验实时双源核验功能。",
       },
       { status: 501 }
     );
   }
 
-  const state = createOAuthState();
+  const { state, cookieValue } = createOAuthState();
   const authorizeUrl = new URL("https://openapi.zhihu.com/authorize");
   authorizeUrl.searchParams.set("redirect_uri", cfg.redirectUri);
   authorizeUrl.searchParams.set("app_id", cfg.appId);
@@ -25,7 +29,7 @@ export async function GET() {
   authorizeUrl.searchParams.set("state", state);
 
   const response = NextResponse.redirect(authorizeUrl.toString());
-  response.cookies.set("zhiverify_oauth_intent", state, {
+  response.cookies.set(OAUTH_INTENT_COOKIE_NAME, cookieValue, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
