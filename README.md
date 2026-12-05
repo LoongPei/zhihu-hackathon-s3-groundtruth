@@ -79,7 +79,8 @@ cd web && npm run build         # 生产构建校验
 - 产品说明计划书（图文完整版）：[`docs/proposal/product-proposal.md`](docs/proposal/product-proposal.md)
 - 产品说明计划书（PDF 审阅版）：[`docs/proposal/真尺_GroundTruth_产品说明计划书.pdf`](docs/proposal/真尺_GroundTruth_产品说明计划书.pdf)
 - 线上公网体验地址：<https://tic3lj8ssfe1.aiworks.site>
-- 知乎 AI Works 项目页：<https://www.zhihu.com/project/detail/270814>（v1.0.0 已正式上线）
+- 项目演示视频：<https://www.zhihu.com/pin/2112598870635058159>
+- 知乎 AI Works 项目页：<https://www.zhihu.com/project/detail/270814>（v1.0.2 已正式上线）
 - 开发日志与开源许可清单：[`docs/devlog/README.md`](docs/devlog/README.md)
 
 ## 开源许可与原创说明

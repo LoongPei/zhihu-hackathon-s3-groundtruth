@@ -10,7 +10,7 @@
 | 团队成员 | 罗伯特·张三（队长）、今晚熬夜背书、早爬三米晚滑二的蜗牛 |
 | 线上体验地址 | https://tic3lj8ssfe1.aiworks.site （AI Works 项目页：https://www.zhihu.com/project/detail/270814） |
 | 代码仓库 | https://github.com/LoongPei/zhihu-hackathon-s3-groundtruth |
-| 演示视频 | 待补充 |
+| 演示视频 | https://www.zhihu.com/pin/2112598870635058159 |
 | 运行与登录说明 | 浏览器打开即可使用，无需安装。核心核验功能免登录可用；通过知乎 OAuth 登录后，系统会在参考出处中标出用户已关注的答主。 |
 
 ### 团队简介
@@ -171,7 +171,7 @@ GroundTruth 团队由 3 位重度知乎读者与 AI 研究、工程开发者组�
 
 #### 1.2 服务端四阶段无状态渐进核验管线
 
-在实际部署到知乎 AI Works（底层 CloudBase Serverless HTTP 云函数）时，单次同步长请求或依赖进程内存的跨请求轮询容易触及 5 秒单请求超时（`HTTP 433`）或遭遇无状态实例冷切。为此，我们在保留常规环境 `/api/verify` 统一 SSE 接口的同时，设计了 **100% 无状态的四阶段渐进 JSON 管线（`POST /api/verify/step`）**，将整条链路拆分为 4 次单步耗时严格控制在 `1.5s–4.0s` 内的独立短请求：
+在实际部署到知乎 AI Works（底层 CloudBase Serverless HTTP 云函数）时，单次同步长请求或依赖进程内存的跨请求轮询容易触及 Serverless 短超时（`HTTP 433`）或遭遇无状态实例冷切。为此，我们在保留常规环境 `/api/verify` 统一 SSE 接口的同时，设计了 **100% 无状态的四阶段渐进 JSON 管线（`POST /api/verify/step`）**，并配套 `HTTP 433` 自动紧凑重试与透明降级，将整条链路拆分为 4 次轻量化独立短请求：
 
 ![图 8：服务端四阶段无状态渐进核验管线与前端渲染时序](../../assets/brand/fig6-pipeline-stages.png)
 
