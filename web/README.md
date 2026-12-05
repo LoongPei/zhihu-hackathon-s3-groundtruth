@@ -1,16 +1,31 @@
-# Web 全栈应用目录（Next.js + Node · 适配 AiWorks 部署）
+# 真尺 · GroundTruth Web 全栈工程
 
-本目录为最终可独立运行与打包部署的 Web 全栈工程根目录。
+基于 Next.js 15（App Router）+ React 19 + TypeScript + Tailwind CSS v4 构建，无独立数据库，支持本地开发、常规 Node 服务及知乎 AI Works（CloudBase HTTP 云函数）源码部署。
 
-## 预设子目录说明
+## 目录结构
 
-- `public/`：静态资源
-- `src/app/`：Next.js App Router 页面与布局
-- `src/app/api/auth/`：知乎 OAuth 登录、回调、退出与会话查询路由
-- `src/app/api/zhihu/`：知乎开放平台接口服务端代理与内存缓存路由
-- `src/components/`：前端 UI 组件
-- `src/lib/zhihu/`：知乎 API 客户端、OAuth 工具（含 `uid` int64 无损解析）与 Mock 模式
-- `src/lib/llm/`：大模型调用与 Agent 编排
-- `src/data/`：本地只读 JSON 数据与 Mock 样本（满足 AiWorks 无独立数据库限制）
+- `src/app/page.tsx`：应用主入口（双模式工作台）
+- `src/app/api/verify/step/route.ts`：四阶段无状态渐进 JSON 核验接口（`plan` / `search` / `audit_claims` / `audit_flips` / `audit_fallback`，适配无状态 Serverless 时限）
+- `src/app/api/verify/route.ts`：统一 SSE 流式核验接口（常规长连接环境备用）
+- `src/app/api/zhihu/hot/route.ts`、`quota/route.ts`：知乎实时热榜与额度查询代理
+- `src/app/api/auth/{login,callback,me,logout}/route.ts`：知乎 OAuth 完整登录闭环（含 `uid` int64 无损解析与 HMAC-SHA256 无状态签名 `HttpOnly` 会话）
+- `src/components/`：`ZhiVerifyWorkbench`、`ZhihuEmbedDemo`、`HotTopicsBar`、`VerdictGauge`、`SourceHoverCard`、`EvidenceDrawer`、`ExportMarkdownModal`、`GroundTruthMark`
+- `src/lib/llm/`：`pipeline.ts`（四阶段核验管线与极性/证据反推护栏）、`client.ts`（知乎直答调用封装）
+- `src/lib/zhihu/`：`client.ts`（知乎开放平台接口与清洗封装）、`oauth.ts`（无状态签名会话工具）
+- `src/lib/`：`cache.ts`（有界 LRU + TTL 缓存）、`verdict.ts`（前端 0ms 本地条件引擎）、`verify-client.ts`（前端四步渐进编排与重试降级）
+- `src/data/presets.ts`：3 组真实知乎原帖与权威来源快照（共 17 条真实链接，零配额即时体验）
 
-> 下一步：确定具体项目名称与选题后，在此目录下执行 Next.js 脚手架初始化并配置 `.env.local`。
+## 本地启动
+
+```bash
+npm ci
+# 在 web/.env.local 配置 ZHIHU_ACCESS_SECRET（不要提交到 Git）
+npm run dev
+```
+
+校验命令：
+
+```bash
+npm run typecheck
+npm run build
+```
