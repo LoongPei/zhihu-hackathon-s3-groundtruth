@@ -246,7 +246,8 @@ export async function fetchQuota(): Promise<QuotaItem[]> {
 }
 
 export async function fetchAuthorizedFollowees(
-  oauthAccessToken: string
+  oauthAccessToken: string,
+  timeoutMs = 2000
 ): Promise<string[]> {
   if (!oauthAccessToken) return [];
   try {
@@ -255,7 +256,8 @@ export async function fetchAuthorizedFollowees(
     }>(
       "/api/v1/user/followees",
       { Limit: 50 },
-      { "X-OAuth-Token": oauthAccessToken }
+      { "X-OAuth-Token": oauthAccessToken },
+      timeoutMs
     );
     return (data?.Items || [])
       .map((item) => item.Name || item.name || "")

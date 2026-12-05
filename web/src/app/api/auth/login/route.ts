@@ -28,11 +28,12 @@ export async function GET() {
   authorizeUrl.searchParams.set("response_type", "code");
   authorizeUrl.searchParams.set("state", state);
 
+  const isProd = process.env.NODE_ENV === "production";
   const response = NextResponse.redirect(authorizeUrl.toString());
   response.cookies.set(OAUTH_INTENT_COOKIE_NAME, cookieValue, {
     httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    sameSite: isProd ? "none" : "lax",
+    secure: isProd,
     maxAge: 600,
     path: "/",
   });

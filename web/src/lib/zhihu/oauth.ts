@@ -217,17 +217,22 @@ export function parseZhihuUserLosslessly(rawJsonText: string): ZhihuSessionUser 
     return null;
   }
 
-  const uid = uidMatch?.[1] || (parsed.uid ? String(parsed.uid) : "");
-  const fullname = typeof parsed.fullname === "string" ? parsed.fullname : "";
+  const target =
+    parsed.data && typeof parsed.data === "object" && !Array.isArray(parsed.data)
+      ? (parsed.data as Record<string, unknown>)
+      : parsed;
+
+  const uid = uidMatch?.[1] || (target.uid ? String(target.uid) : "");
+  const fullname = typeof target.fullname === "string" ? target.fullname : "";
   if (!uid && !fullname) return null;
 
   return {
     uid: uid || "unknown",
-    hashId: typeof parsed.hash_id === "string" ? parsed.hash_id : undefined,
+    hashId: typeof target.hash_id === "string" ? target.hash_id : undefined,
     fullname: fullname || "知乎用户",
-    headline: typeof parsed.headline === "string" ? parsed.headline : undefined,
+    headline: typeof target.headline === "string" ? target.headline : undefined,
     avatarPath:
-      typeof parsed.avatar_path === "string" ? parsed.avatar_path : undefined,
+      typeof target.avatar_path === "string" ? target.avatar_path : undefined,
     followeeNames: [],
   };
 }

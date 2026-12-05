@@ -52,12 +52,15 @@ export async function GET(request: Request) {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: form.toString(),
       cache: "no-store",
+      signal: AbortSignal.timeout(3000),
     });
 
     const tokenJson = (await tokenResp.json()) as {
       access_token?: string;
+      data?: { access_token?: string };
     };
-    const accessToken = tokenJson?.access_token;
+    const accessToken =
+      tokenJson?.access_token || tokenJson?.data?.access_token;
     if (!tokenResp.ok || !accessToken) {
       return NextResponse.redirect(`${appBase}/?auth=token_failed`);
     }
@@ -66,6 +69,7 @@ export async function GET(request: Request) {
       method: "GET",
       headers: { Authorization: `Bearer ${accessToken}` },
       cache: "no-store",
+      signal: AbortSignal.timeout(3000),
     });
     const rawUserText = await userResp.text();
     const user = parseZhihuUserLosslessly(rawUserText);
@@ -73,16 +77,17 @@ export async function GET(request: Request) {
       return NextResponse.redirect(`${appBase}/?auth=profile_failed`);
     }
 
-    // Best-effort load followees for trust-circle highlighting
-    user.followeeNames = await fetchAuthorizedFollowees(accessToken);
+    // Best-effort load followees for trust-circle highlighting (strict 1.8s budget)
+    user.followeeNames = await fetchAuthorizedFollowees(accessToken, 1800);
 
+    const isProd = process.env.NODE_ENV === "production";
     const sid = createSession(user, accessToken);
     const response = NextResponse.redirect(`${appBase}/?auth=ok`);
     response.cookies.delete(OAUTH_INTENT_COOKIE_NAME);
     response.cookies.set(SESSION_COOKIE_NAME, sid, {
       httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      sameSite: isProd ? "none" : "lax",
+      secure: isProd,
       maxAge: 12 * 60 * 60,
       path: "/",
     });
