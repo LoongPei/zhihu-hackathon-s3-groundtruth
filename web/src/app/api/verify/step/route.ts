@@ -24,6 +24,7 @@ interface StepRequestBody {
   scope?: VerifyScope;
   contextTitle?: string;
   bypassCache?: boolean;
+  compact?: boolean;
   startedAt?: number;
   plan?: Stage1Plan;
   pool?: CuratedEvidencePool;
@@ -79,6 +80,7 @@ export async function POST(request: Request) {
       const completeReport = await executeStage4Flips(body.report, {
         scope,
         contextTitle,
+        compact: Boolean(body.compact),
         throwOnLlmError: true,
       });
       return Response.json(
@@ -180,6 +182,7 @@ export async function POST(request: Request) {
           typeof body.startedAt === "number" && Number.isFinite(body.startedAt)
             ? body.startedAt
             : Date.now(),
+        compact: Boolean(body.compact),
         throwOnLlmError: true,
       }
     );

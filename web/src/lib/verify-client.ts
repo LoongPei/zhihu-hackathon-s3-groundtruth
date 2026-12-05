@@ -79,21 +79,28 @@ async function postVerifyStep<T>(
 }
 
 async function callWithTransientRetry<T>(
-  fn: () => Promise<T>,
+  fn: (attempt: number) => Promise<T>,
   signal?: AbortSignal,
-  onRetryHint?: (status: number) => void
+  onRetryHint?: (status: number, attempt: number) => void,
+  maxRetries = 2
 ): Promise<T> {
-  try {
-    return await fn();
-  } catch (err) {
-    if ((err as Error)?.name === "AbortError") throw err;
-    const status = err instanceof StepHttpError ? err.status : 500;
-    const retryable = status === 429 || status === 433 || status >= 500;
-    if (!retryable) throw err;
-    onRetryHint?.(status);
-    await sleep(status === 429 ? 3600 : 600, signal);
-    return await fn();
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn(attempt);
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError") throw err;
+      lastErr = err;
+      const status = err instanceof StepHttpError ? err.status : 500;
+      const retryable = status === 429 || status === 433 || status >= 500;
+      if (!retryable || attempt >= maxRetries) throw err;
+      // Avoid burning multiple 429 retries in a row; 433 is a local SCF 3s timeout and safe to retry twice quickly
+      if (status === 429 && attempt >= 1) throw err;
+      onRetryHint?.(status, attempt + 1);
+      await sleep(status === 429 ? 3200 : 280, signal);
+    }
   }
+  throw lastErr;
 }
 
 function buildClientFallbackPlan(inputRaw: string, scope: "full" | "quote") {
@@ -134,17 +141,20 @@ export async function fetchReportFlips(
   } = {}
 ): Promise<VerifyReport> {
   const res = await callWithTransientRetry(
-    () =>
+    (attempt) =>
       postVerifyStep<{ report?: VerifyReport }>(
         {
           step: "audit_flips",
           scope: options.scope === "quote" ? "quote" : "full",
           contextTitle: options.contextTitle,
+          compact: attempt > 0,
           report: baseReport,
         },
         options.signal
       ),
-    options.signal
+    options.signal,
+    undefined,
+    2
   );
   if (!res.report) {
     throw new Error("未能提炼前提反转条件，请重试");
@@ -255,11 +265,12 @@ export async function runProgressiveVerify(
   let isFallback = false;
   try {
     const step3 = await callWithTransientRetry(
-      () =>
+      (attempt) =>
         postVerifyStep<{ report?: VerifyReport }>(
           {
             ...base,
             step: "audit_claims",
+            compact: attempt > 0,
             startedAt,
             plan,
             pool: step2.pool,
@@ -271,9 +282,10 @@ export async function runProgressiveVerify(
         options.onProgress?.(
           status === 429
             ? "知乎直答接口稍忙，正在等待重试整理结论…"
-            : "整理信息较多，正在重试生成结论…"
+            : "信息较丰富，正在加速整理结论…"
         );
-      }
+      },
+      2
     );
     if (!step3.report) {
       throw new Error("未能生成核验结论");

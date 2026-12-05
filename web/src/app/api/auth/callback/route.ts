@@ -77,8 +77,8 @@ export async function GET(request: Request) {
       return NextResponse.redirect(`${appBase}/?auth=profile_failed`);
     }
 
-    // Best-effort load followees for trust-circle highlighting (strict 1.8s budget)
-    user.followeeNames = await fetchAuthorizedFollowees(accessToken, 1800);
+  // Best-effort load followees for trust-circle highlighting (strict 1.2s budget to stay well under 3s SCF limit)
+  user.followeeNames = await fetchAuthorizedFollowees(accessToken, 1200);
 
     const isProd = process.env.NODE_ENV === "production";
     const sid = createSession(user, accessToken);

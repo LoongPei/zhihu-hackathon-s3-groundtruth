@@ -815,9 +815,8 @@ export function buildEvidenceGroundedFallbackReport(
 }
 
 /**
- * Step 3: Multi-Claim Evidence-Grounded Audit (~3.0s - 3.8s)
- * Evaluates ALL 1-3 claims against top 6 Zhihu + 3 Global sources with strict polarity guard.
- * FlipAxes are extracted in dedicated Step 4 so neither step ever exceeds CloudBase's 5s timeout.
+ * Step 3: Multi-Claim Evidence-Grounded Audit (tuned ~2.1s - 2.7s for CloudBase 3s SCF budget)
+ * Evaluates ALL 1-3 claims against top Zhihu + Global sources with strict polarity guard.
  */
 export async function executeStage3Claims(
   inputRaw: string,
@@ -827,6 +826,7 @@ export async function executeStage3Claims(
   options: {
     contextTitle?: string;
     startedAt?: number;
+    compact?: boolean;
     throwOnLlmError?: boolean;
   } = {}
 ): Promise<VerifyReport> {
@@ -846,9 +846,10 @@ export async function executeStage3Claims(
     options.contextTitle
   );
 
+  const compact = Boolean(options.compact);
   const selectedIds = [
-    ...pool.zhihuIds.slice(0, 6),
-    ...pool.globalIds.slice(0, 3),
+    ...pool.zhihuIds.slice(0, compact ? 4 : 5),
+    ...pool.globalIds.slice(0, compact ? 1 : 2),
   ];
   const evList = selectedIds
     .map((id) => pool.evidences[id])
@@ -856,12 +857,10 @@ export async function executeStage3Claims(
     .map((e) => ({
       id: e.id,
       s: e.source,
-      t: e.title.slice(0, 40),
-      a: e.authorName.slice(0, 12),
-      v: e.voteUpCount ?? null,
-      x: e.excerpt.slice(0, 155),
-      ...(e.commentCounterpoint
-        ? { cm: e.commentCounterpoint.slice(0, 60) }
+      t: e.title.slice(0, compact ? 30 : 36),
+      x: e.excerpt.slice(0, compact ? 95 : 125),
+      ...(e.commentCounterpoint && !compact
+        ? { cm: e.commentCounterpoint.slice(0, 45) }
         : {}),
     }));
 
@@ -873,30 +872,19 @@ export async function executeStage3Claims(
   }
 
   const systemPrompt =
-    "你是「真尺 · GroundTruth」实测核对员。只依据给定资料输出单个严格合法的 JSON 对象，简洁准确，不要输出 Markdown 或额外文字。";
+    "你是真尺实测核对员。只据资料输出单个严格合法JSON对象，精炼准确，禁Markdown。";
 
   const userPrompt = `${
-    options.contextTitle ? `【背景】${options.contextTitle.slice(0, 80)}\n` : ""
-  }【待核对原话】${normalizedInput.slice(0, 360)}
-【待核对断言(严格一一对应)】${JSON.stringify(
-    plan.claims.map((c) => ({ id: c.id, claimText: c.claimText.slice(0, 48) }))
+    options.contextTitle ? `背景:${options.contextTitle.slice(0, 64)}\n` : ""
+  }原话:${normalizedInput.slice(0, 260)}
+断言:${JSON.stringify(
+    plan.claims.map((c) => ({ id: c.id, claimText: c.claimText.slice(0, 40) }))
   )}
-【来源池(Z=知乎主证,G=站外复核)】${JSON.stringify(evList)}
-
-规则：
-1. overallVerdict 与每条 claim.verdict 严格取英文枚举："supported"|"conditional"|"debunked"|"outdated"|"insufficient"。
-2. 极性铁律：判断原说法本身真假；若原传闻不属实或已辟谣，必须判 "debunked"，verdictHeadline 直接点明属谣言/不属实。
-3. 只能引用上述来源 ID，优先引用知乎实测(Z)；字数严格保持精炼。
-
-请严格输出如下 JSON：
-{
-  "verdictHeadline": "10-20字直接结论",
-  "overallVerdict": "supported|conditional|debunked|outdated|insufficient",
-  "executiveVerdict": "1句<=48字总结",
-  "claims": [
-    {"id":"c1","globalStance":"<=24字","zhihuReality":"<=46字","verdict":"枚举","confidence":"high|medium|low","keyNuance":"<=20字","evidenceIds":["Z1","Z2","G1"]}
-  ]
-}`;
+资料(Z=知乎主证,G=站外):${JSON.stringify(evList)}
+规则:1.overallVerdict与verdict严取英文枚举"supported"|"conditional"|"debunked"|"outdated"|"insufficient";2.极性铁律:判断原说法真假,谣言/已辟谣必判"debunked"且verdictHeadline直指属谣言/不属实;3.只引给定ID优先Z。
+输出JSON:{"verdictHeadline":"10-18字结论","overallVerdict":"枚举","executiveVerdict":"<=42字总结","claims":[{"id":"c1","globalStance":"<=20字","zhihuReality":"<=${
+    compact ? "32" : "38"
+  }字","verdict":"枚举","keyNuance":"<=16字","evidenceIds":["Z1","Z2","G1"]}]}`;
 
   let audit: Stage3ClaimsOutput;
   try {
@@ -905,7 +893,7 @@ export async function executeStage3Claims(
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      14000
+      10000
     );
     audit = extractJsonObject<Stage3ClaimsOutput>(res.content);
   } catch (err) {
@@ -932,6 +920,13 @@ export async function executeStage3Claims(
       .slice(0, 5);
 
     const baseVerdict = sanitizeVerdict(matched?.verdict);
+    const finalEvIds =
+      validEvidenceIds.length > 0
+        ? validEvidenceIds
+        : [...pool.zhihuIds.slice(0, 2), ...pool.globalIds.slice(0, 1)];
+    const zhihuRefCount = finalEvIds.filter(
+      (id) => pool.evidences[id]?.source === "zhihu"
+    ).length;
 
     return {
       id: planned.id,
@@ -946,13 +941,14 @@ export async function executeStage3Claims(
       confidence:
         matched?.confidence === "high" || matched?.confidence === "low"
           ? matched.confidence
-          : "medium",
+          : zhihuRefCount >= 2
+          ? "high"
+          : zhihuRefCount === 1
+          ? "medium"
+          : "low",
       keyNuance:
         matched?.keyNuance?.trim() || "可点出处查看知乎答主原文与前提条件。",
-      evidenceIds:
-        validEvidenceIds.length > 0
-          ? validEvidenceIds
-          : [...pool.zhihuIds.slice(0, 2), ...pool.globalIds.slice(0, 1)],
+      evidenceIds: finalEvIds,
       conditionOverrides: [],
     };
   });
@@ -1012,16 +1008,16 @@ export async function executeStage3Claims(
 }
 
 /**
- * Step 4: Dedicated Evidence-Driven Condition Flip Extractor (~2.8s - 3.7s)
- * Extracts 2-3 genuine user-condition flipAxes (with option descriptions + claim overrides)
- * for decision/buying/tech/lifestyle questions, and cleanly returns [] for pure rumors / breaking news.
- * Persists the COMPLETE report into the 60-minute reportCache!
+ * Step 4: Dedicated Evidence-Driven Condition Flip Extractor (tuned ~2.0s - 2.5s for CloudBase 3s SCF budget)
+ * Extracts 2-3 genuine user-condition flipAxes + claim overrides for decision/buying/tech/lifestyle topics,
+ * and cleanly returns [] for pure rumors / breaking news.
  */
 export async function executeStage4Flips(
   report: VerifyReport,
   options: {
     scope?: VerifyScope;
     contextTitle?: string;
+    compact?: boolean;
     throwOnLlmError?: boolean;
   } = {}
 ): Promise<VerifyReport> {
@@ -1034,6 +1030,7 @@ export async function executeStage4Flips(
   }
 
   const scope: VerifyScope = options.scope === "quote" ? "quote" : "full";
+  const compact = Boolean(options.compact);
   const cacheKey = computeVerifyCacheKey(
     report.inputRaw,
     scope,
@@ -1042,18 +1039,19 @@ export async function executeStage4Flips(
 
   const zhihuEvs = Object.values(report.evidences)
     .filter((e) => e.source === "zhihu")
-    .slice(0, 6);
-  const globalEvs = Object.values(report.evidences)
-    .filter((e) => e.source === "global")
-    .slice(0, 2);
+    .slice(0, compact ? 3 : 4);
+  const globalEvs = compact
+    ? []
+    : Object.values(report.evidences)
+        .filter((e) => e.source === "global")
+        .slice(0, 1);
 
   const evList = [...zhihuEvs, ...globalEvs].map((e) => ({
     id: e.id,
-    s: e.source,
-    t: e.title.slice(0, 38),
-    x: e.excerpt.slice(0, 145),
-    ...(e.commentCounterpoint
-      ? { cm: e.commentCounterpoint.slice(0, 55) }
+    t: e.title.slice(0, 30),
+    x: e.excerpt.slice(0, compact ? 90 : 115),
+    ...(e.commentCounterpoint && !compact
+      ? { cm: e.commentCounterpoint.slice(0, 45) }
       : {}),
   }));
 
@@ -1064,38 +1062,21 @@ export async function executeStage4Flips(
 
   const claimsSummary = report.claims.map((c) => ({
     id: c.id,
-    t: c.claimText.slice(0, 34),
+    t: c.claimText.slice(0, 28),
     v: c.verdict,
-    n: c.keyNuance.slice(0, 24),
   }));
 
   const systemPrompt =
-    "你是「真尺 · GroundTruth」的条件反转提取器。严禁写问答正文或 Markdown，只输出单个严格合法的 JSON 对象。";
+    "只输出单行纯JSON，严禁写文章或Markdown。纯谣言/突发新闻返回{\"flipAxes\":[],\"overrides\":[]}；选购/技术/通勤/决策题务必提炼2-3个不同前提轴。";
 
-  const userPrompt = `请根据下面已核对断言与知乎实测资料，提取会导致结论反转的用户自身前提轴（flipAxes）与翻转规则（overrides）。不要写分析段落，只返回严格合法 JSON！
-
-【原话】${report.inputRaw.slice(0, 260)}
-【当前基准结论】overall=${report.overallVerdict || "conditional"} ${JSON.stringify(claimsSummary)}
-【实测资料】${JSON.stringify(evList)}
-
-规则：
-1. 若为已辟谣的纯谣言或单一客观突发新闻（不因用户个人处境翻转真假），必须返回 {"flipAxes":[],"overrides":[]}。
-2. 只要属于产品选购、技术选型、生活/通勤/健康/职场决策且资料体现多维权衡，务必提炼 ${
-    scope === "quote" ? "1-2" : "2-3"
-  } 个不同维度的用户前提轴（每轴 2 个简洁选项，label<=7字，description<=14字）。
-3. 每个轴的非默认项(x)必须在 overrides 中至少绑定 1 条 claimId，newVerdict 严格取 "supported"|"conditional"|"debunked" 且与该 claim 基准 v 不同！
-
-请严格返回如下 JSON：
-{
-  "flipAxes": [
-    {"id":"a1","label":"4-5字维度1","defaultOptionId":"d","options":[{"id":"d","label":"<=7字基准","description":"<=14字"},{"id":"x","label":"<=7字反转","description":"<=14字"}]},
-    {"id":"a2","label":"4-5字维度2","defaultOptionId":"d","options":[{"id":"d","label":"<=7字基准","description":"<=14字"},{"id":"x","label":"<=7字反转","description":"<=14字"}]}
-  ],
-  "overrides": [
-    {"claimId":"c1","axisId":"a1","whenOptionId":"x","newVerdict":"debunked","overrideNote":"<=22字","triggerEvidenceId":"Z1"},
-    {"claimId":"c1","axisId":"a2","whenOptionId":"x","newVerdict":"supported","overrideNote":"<=22字","triggerEvidenceId":"Z2"}
-  ]
-}`;
+  const userPrompt = `提取前提反转轴与翻转规则JSON。
+原话:${report.inputRaw.slice(0, 200)}
+结论:${JSON.stringify(claimsSummary)}
+资料:${JSON.stringify(evList)}
+规则:1.纯谣言或单一客观新闻返回{"flipAxes":[],"overrides":[]};2.决策对比题提炼${
+    scope === "quote" ? "1-2" : compact ? "2" : "2-3"
+  }个不同用户前提轴(每轴2选项,不含description);3.每轴非默认项x在overrides至少绑1条claimId且newVerdict严取supported|conditional|debunked并与原v不同。
+格式:{"flipAxes":[{"id":"a1","label":"4字维度","defaultOptionId":"d","options":[{"id":"d","label":"<=6字基准"},{"id":"x","label":"<=6字反转"}]},{"id":"a2","label":"4字维度","defaultOptionId":"d","options":[{"id":"d","label":"<=6字基准"},{"id":"x","label":"<=6字反转"}]}],"overrides":[{"claimId":"c1","axisId":"a1","whenOptionId":"x","newVerdict":"debunked","overrideNote":"<=16字","triggerEvidenceId":"Z1"},{"claimId":"c1","axisId":"a2","whenOptionId":"x","newVerdict":"supported","overrideNote":"<=16字","triggerEvidenceId":"Z2"}]}`;
 
   let parsed: Stage4FlipsOutput;
   try {
@@ -1104,7 +1085,7 @@ export async function executeStage4Flips(
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      14000
+      10000
     );
     parsed = extractJsonObject<Stage4FlipsOutput>(res.content);
   } catch (err) {
@@ -1239,7 +1220,27 @@ export async function executeStage4Flips(
     }
   }
 
-  const effectiveFlipAxes = rawAxes.filter((ax) => usedAxisIds.has(ax.id));
+  // Hydrate helpful hover tooltip descriptions from bound overrideNote when LLM omitted verbose description
+  const effectiveFlipAxes = rawAxes
+    .filter((ax) => usedAxisIds.has(ax.id))
+    .map((ax) => ({
+      ...ax,
+      options: ax.options.map((opt) => {
+        if (opt.description && opt.description !== opt.label) return opt;
+        if (opt.id === ax.defaultOptionId) {
+          return { ...opt, description: `基准前提：${opt.label}` };
+        }
+        for (const list of overridesByClaim.values()) {
+          const hit = list.find(
+            (ov) => ov.axisId === ax.id && ov.whenOptionId === opt.id
+          );
+          if (hit?.overrideNote) {
+            return { ...opt, description: hit.overrideNote };
+          }
+        }
+        return opt;
+      }),
+    }));
   const updatedClaims: ClaimAudit[] = report.claims.map((c) => ({
     ...c,
     conditionOverrides: overridesByClaim.get(c.id) || [],
